@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Continuous deployment on Render: `render.yaml` Blueprint for the server, console and controller, deployed after the CI passes on `main`
 - Production build of the server (esbuild bundle) and `npm start`
 - ADR 0004: hosting on Render (real-time server as a web service, console and controller as static sites)
+- ADR 0005 (proposed): SDK architecture and game contract. Games run in a sandboxed iframe on the console and use `@byoc/sdk`, phones show controllers described in JSON, and the server relays and validates without running any game
 
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
@@ -43,5 +44,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The console shows the Byoc logo and uses the shared brand tokens (E2-01)
+- Folder tree, dependency rules, architecture overview, game developer guide and README project structure follow ADR 0005: no controller-side SDK, no `packages/controller-ui`, the server never loads a game, `@byoc/` package names
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main
