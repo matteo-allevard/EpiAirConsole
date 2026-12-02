@@ -199,10 +199,10 @@ Every pull request runs lint, formatting, type checks, tests with coverage and t
 │   ├── controller/       # Phone controller web app
 │   └── server/           # Real-time server: rooms, players, validation
 ├── packages/
-│   ├── sdk/              # Game SDK (screen side and controller side)
-│   ├── controller-ui/    # Controller components (buttons, joystick, drawing…)
+│   ├── sdk/              # Game SDK, used by each game in its iframe
+│   ├── ui/               # Brand, sounds, loaders and controller components
 │   └── protocol/         # Shared message types between all parts
-├── games/                # The games, each one a package with its manifest
+├── games/                # The games, each one a static web page with its manifest
 ├── e2e/                  # End-to-end tests (Playwright)
 ├── load-tests/           # Load tests with simulated players
 ├── docs/                 # All documentation (see below)
