@@ -155,6 +155,7 @@ Formatting and linting are automatic: ESLint and Prettier run on staged files be
 - Code, comments, identifiers and logs are in English.
 - Prefer small, named functions over long ones and clear names over comments.
 - Never import a platform internal from a game: **games use the public SDK only**.
+- Shared packages are named `@byoc/<name>`: `@byoc/protocol` (`packages/protocol`) holds every message type and its validator, `@byoc/sdk` (`packages/sdk`) is the public API games use in their iframe, `@byoc/ui` (`packages/ui`) holds the shared interface. Games are named `@byoc/game-<id>`. See the [dependency rules](docs/architecture/dependency-rules.md).
 - Brand colours, fonts, motion, sounds and loaders live in `@byoc/ui` (`packages/ui`). Never redefine them in an app.
 - Error messages and development logs must be understandable without reading the code.
 - Remove dead code instead of commenting it out: Git keeps the history.
