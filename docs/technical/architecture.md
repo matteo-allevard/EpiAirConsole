@@ -20,6 +20,7 @@
 
 **During a game** ([ADR 0005](../adr/0005-sdk-architecture.md)):
 
+- **Start:** the console loads `games/<id>/index.html` in a sandboxed iframe (`apps/console/src/game-host/`). The game calls `connect()`, which sends `hello`; the console answers `welcome` with the players, then sends the new player list each time it changes. The SDK turns each list into `playerJoin`, `playerLeave` and `playerReconnect` events ([SDK reference](../game-dev/sdk-reference.md)).
 - **Input, phone to game:** phone → server (checks the component against the player's current layout, the value, the rate limit) → console → game iframe (`postMessage`).
 - **Controller, game to phone:** game → console → server → only the targeted phones. The server keeps each player's current layout and sends it back to a phone that reconnects. Private messages and vibration follow the same path, to one player only.
 

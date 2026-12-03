@@ -46,7 +46,8 @@ the SDK; the apps never import the SDK.
 - **Must not import:** `packages/sdk/`, `apps/controller/`, `apps/server/`, `games/*`.
 - **How it runs a game:** it loads `games/<id>/index.html` in a sandboxed
   iframe and talks to it through `postMessage`, with the message types of
-  `packages/protocol/`.
+  `packages/protocol/` (`src/game-host/`). In development, its Vite server
+  serves the `games/` folder; it never imports a file from it.
 
 ### `apps/controller/`
 - **May import:** `packages/protocol/`, `packages/ui/`.
@@ -66,6 +67,8 @@ the SDK; the apps never import the SDK.
 - **Must not import:** `apps/*`, other `games/*`, or any platform
   internal. A game talks to the platform only through the SDK. Each game
   is isolated from every other game.
+- **Package:** a game written in TypeScript is an npm workspace named
+  `@byoc/game-<id>`, whose only project dependency is `@byoc/sdk`.
 
 ## Naming conventions
 

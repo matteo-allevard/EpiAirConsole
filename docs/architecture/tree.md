@@ -11,10 +11,13 @@ BYOC/
 ├── apps/ # Deployable applications
 │ ├── console/ # Main screen (TV / browser)
 │ │ ├── src/
+│ │ │ ├── game-host/ # Runs a game in its iframe and talks to it (postMessage)
+│ │ │ └── dev/ # Development-only pages, left out of the production build
 │ │ ├── public/
 │ │ ├── package.json
 │ │ ├── tsconfig.json
-│ │ └── vite.config.ts
+│ │ ├── vite.config.ts # Also serves games/ in development
+│ │ └── vitest.config.ts
 │ ├── controller/ # Smartphone controller
 │ │ ├── src/
 │ │ ├── public/
@@ -30,15 +33,15 @@ BYOC/
 │ ├── package.json
 │ └── tsconfig.json
 ├── packages/ # Shared code (never deployed alone)
-│ ├── protocol/ # WebSocket messages and constants
-│ │ ├── src/
-│ │ │ ├── messages.ts
-│ │ │ ├── entities.ts
-│ │ │ └── constants.ts
+│ ├── protocol/ # Message types, constants and their validators
+│ │ ├── index.ts # Entry point: re-exports every file
+│ │ ├── rooms.ts # Rooms and players
+│ │ ├── game.ts # Messages between the console and a game
 │ │ ├── package.json
 │ │ └── tsconfig.json
-│ ├── sdk/ # (planned) Public game SDK, used by games in their iframe
+│ ├── sdk/ # Public game SDK, used by games in their iframe
 │ │ ├── src/
+│ │ │ └── index.ts # Public API: the only entry point
 │ │ ├── package.json
 │ │ └── tsconfig.json
 │ └── ui/ # Shared UI: brand tokens, sounds, loaders, React components
@@ -47,13 +50,16 @@ BYOC/
 │ │ └── controller/ # (planned) Components that draw a controller layout
 │ ├── package.json
 │ └── tsconfig.json
-├── games/ # (planned) One folder per game, each one a static web page
-│ ├── echo/
+├── games/ # One folder per game, each one a static web page (npm workspaces)
+│ ├── sdk-test/ # Test game: shows the players and the SDK events
 │ │ ├── manifest.json
 │ │ ├── index.html
-│ │ └── ... # Built JavaScript, images, sounds
-│ ├── the-pyramid/
-│ └── aetherhold/
+│ │ ├── main.ts
+│ │ ├── package.json
+│ │ └── tsconfig.json
+│ ├── echo/ # (planned)
+│ ├── the-pyramid/ # (planned)
+│ └── aetherhold/ # (planned)
 ├── docs/
 │ ├── adr/ # Architecture Decision Records
 │ ├── architecture/ # Folder tree (this file) and dependency rules
@@ -80,9 +86,10 @@ BYOC/
 | Need | Location |
 | --- | --- |
 | Add a new game | `games/<id>/` with `manifest.json` + `index.html` |
-| Change the protocol | `packages/protocol/src/` |
+| Change the protocol | `packages/protocol/` |
 | Add a shared component | `packages/ui/src/` |
-| Touch the game-developer API | `packages/sdk/src/` |
+| Touch the game-developer API | `packages/sdk/src/` (and `docs/game-dev/sdk-reference.md`) |
+| Change how the console runs a game | `apps/console/src/game-host/` |
 | Change the server behaviour | `apps/server/src/` |
 | Change the main screen | `apps/console/src/` |
 | Change the phone controller | `apps/controller/src/` |

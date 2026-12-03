@@ -65,7 +65,7 @@ Byoc is first of all a **platform**. Any developer can build a game for it with 
 - The server is authoritative: it validates every player action
 
 **Game SDK**
-- Screen-side and controller-side SDK: players, inputs, controller layouts, private messages, vibration, game lifecycle, scores, achievements, accessibility settings
+- One SDK, used by the game on the console: players, inputs, controller layouts, private messages, vibration, game lifecycle, scores, achievements, accessibility settings. Phones show the controllers the game describes, with no game code on them
 - Each game is a package with a manifest; adding a game needs no change to the platform
 - Games run isolated: a game that crashes is stopped and players go back to the lobby without losing the room
 - Developer mode: controller simulator in the browser, message log, live latency
@@ -244,6 +244,7 @@ We use AI tools and declare them here, as our AI usage policy requires. Each tea
 | Claude (Anthropic) | Visual and sound identity: logo, colour palette, style and identity guides, synthesized interface sounds and jingle, logo intro animation, loaders, logo component and their tests | `docs/brand/`, `packages/ui/`, `apps/console/src/components/Logo.tsx` |
 | DeepSeek — co-creation | Co-designing the Aetherhold game concept: asymmetric roles (Attacker/Defender), phase structure, combat resolution rules, controller switching per phase, reconnection behaviour, accessibility features | `docs/game-dev/aetherhold.md` |
 | Claude (Anthropic) and DeepSeek — co-creation | Drafting ADR 0005 (SDK architecture and game contract): options, runtime model, manifest and controller layout schemas, public API; aligning the architecture documentation with it | `docs/adr/0005-sdk-architecture.md`, `docs/architecture/`, `docs/technical/architecture.md`, `docs/game-dev/README.md` |
+| Claude (Anthropic) | Screen SDK (E7-02): game messages and their validators, `@byoc/sdk` (connection, players, join, leave and reconnect events), console game host, development preview page, test game, their tests and the SDK reference | `packages/protocol/`, `packages/sdk/`, `apps/console/src/game-host/`, `apps/console/src/dev/`, `games/sdk-test/`, `docs/game-dev/sdk-reference.md` |
 | *to be completed* | | |
 
 Update this table in the same pull request as the work it describes.
