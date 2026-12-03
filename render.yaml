@@ -8,7 +8,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: npm ci && npm run build -w @byoc/server
+    buildCommand: npm ci --include=dev && npm run build -w @byoc/server
     startCommand: npm start -w @byoc/server
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
