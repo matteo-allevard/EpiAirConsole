@@ -33,3 +33,16 @@ All the documentation of Byoc lives in this folder, in Markdown, and is written 
 | [Accessibility statement](accessibility-statement.md) | Level reached, known limits, planned actions |
 | [Brand](brand/README.md) | Logo, colours, typography, sounds, motion and usage rules |
 | [Credits](CREDITS.md) | External assets and their licences |
+
+
+## Version
+
+**Current:** `v0.1.0` — Foundation (room creation, player join, first playable flow)
+
+| Version | Target | Content | Status |
+| --- | --- | --- | --- |
+| `v0.1.0` | End of S1 | Room creation, player join (pseudo + avatar), first controller layout | 🚧 In progress |
+| `v0.5.0` | Mid-December 2026 | SDK v1, full platform, two playable games | 📅 Planned |
+| `v1.0.0` | End of January 2027 | Three games, accounts, accessibility audit, full documentation | 📅 Planned |
+
+Versioning follows [Semantic Versioning](https://semver.org/). Each tag is created on `main` after the corresponding milestone, and the changes are recorded in [CHANGELOG.md](CHANGELOG.md).
