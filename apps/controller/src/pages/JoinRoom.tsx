@@ -5,7 +5,7 @@ import { joinRoom } from "../api/socket";
 
 type Status = "idle" | "loading" | "joined" | "error";
 
-export function JoinRoom({ code }: { code: string }) {
+export function JoinRoom({ code, onJoined }: { code: string; onJoined: () => void }) {
   const [pseudo, setPseudo] = useState("");
   const [avatar, setAvatar] = useState<string>(AVATARS[0]);
   const [status, setStatus] = useState<Status>("idle");
@@ -21,6 +21,7 @@ export function JoinRoom({ code }: { code: string }) {
     if (res.ok) {
       setIsHost(res.isHost);
       setStatus("joined");
+      onJoined();
     } else {
       setError(res.error);
       setStatus("error");
@@ -49,7 +50,7 @@ export function JoinRoom({ code }: { code: string }) {
             HOST
           </p>
         )}
-        <p style={{ color: "var(--brume-2)", marginTop: 16 }}>
+        <p style={{ color: "var(--byoc-mist-2)", marginTop: 16 }}>
           Waiting for the host to start the game…
         </p>
       </main>
@@ -79,9 +80,9 @@ export function JoinRoom({ code }: { code: string }) {
             padding: 14,
             fontSize: 18,
             borderRadius: "var(--radius-button)",
-            border: "2px solid var(--nuit-3)",
-            background: "var(--nuit-2)",
-            color: "var(--brume)",
+            border: "2px solid var(--byoc-night-3)",
+            background: "var(--byoc-night-2)",
+            color: "var(--byoc-mist)",
           }}
         />
 
@@ -98,10 +99,7 @@ export function JoinRoom({ code }: { code: string }) {
         </button>
 
         {error && (
-          <p
-            role="alert"
-            style={{ marginTop: 16, color: "var(--erreur)", fontSize: 16 }}
-          >
+          <p role="alert" style={{ marginTop: 16, color: "var(--byoc-error)", fontSize: 16 }}>
             {error}
           </p>
         )}

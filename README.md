@@ -19,7 +19,7 @@ Byoc is first of all a **platform**. Any developer can build a game for it with 
 
 > **Project status: early development (Sprint 1).** Most features listed below are planned, not built yet. The [roadmap](#roadmap) shows what is done.
 
-**Try it online:** <DEPLOY_URL> *(available once continuous deployment is set up)*
+**Try it online:** <DEPLOY_URL> *(the server sleeps when unused: the first visit can take about a minute)*
 
 <!-- TODO: screenshots
 ![Console waiting room](docs/assets/screenshot-console.png)
@@ -112,7 +112,7 @@ The full architecture is in [`docs/technical/architecture.md`](docs/technical/ar
 | Unit and integration tests | Vitest |
 | End-to-end tests | Playwright |
 | CI/CD | GitHub Actions |
-| Hosting | *To be decided* |
+| Hosting | Render (see [ADR 0004](docs/adr/0004-hosting-on-render.md)) |
 
 Each choice is explained in an Architecture Decision Record in [`docs/adr/`](docs/adr/).
 
@@ -166,7 +166,7 @@ Every environment variable is documented in [`.env.example`](.env.example).
 1. Connect your computer and your phone to the **same Wi-Fi network**.
 2. Start the project and make the dev servers reachable on your network:
    ```bash
-   npm run dev -- --host
+   npm run dev:host
    ```
 3. Find your computer's local IP address (for example `192.168.1.42`).
 4. Open the console at `http://<your-ip>:5173`, then scan the QR code with your phone.
@@ -182,10 +182,13 @@ Not working? See [Troubleshooting](docs/user/troubleshooting.md).
 | `npm test` | Every unit and integration test |
 | `npm run test:e2e` | End-to-end tests: one console and several emulated mobile controllers |
 | `npm run test:load` | Load tests with simulated players (bots) |
-| `npm run lint` | Linter and formatter checks |
+| `npm run test:coverage` | Unit and integration tests with coverage thresholds |
+| `npm run lint` | ESLint (code quality and accessibility rules) |
+| `npm run format:check` | Prettier formatting check (`npm run format` fixes it) |
+| `npm run typecheck` | TypeScript type check of every workspace |
 | `npm test -w <workspace>` | Tests of a single workspace, e.g. `npm test -w apps/server` |
 
-Every pull request runs lint, tests, end-to-end tests and the build on GitHub Actions. A pull request cannot be merged while the pipeline fails.
+Every pull request runs lint, formatting, type checks, tests with coverage and the build on GitHub Actions (end-to-end tests join with E13-02). See [CI/CD pipeline](docs/technical/ci-cd.md). A pull request cannot be merged while the pipeline fails.
 
 ## Project structure
 
@@ -238,8 +241,9 @@ We use AI tools and declare them here, as our AI usage policy requires. Each tea
 
 | Tool | Used for | Parts of the project |
 | --- | --- | --- |
-| Claude (Anthropic) | Drafting documentation, planning the product backlog | README, CONTRIBUTING, product roadmap |
+| Claude (Anthropic) | Drafting documentation, planning the product backlog, project tooling | README, CONTRIBUTING, product roadmap |
 | DeepSeek — co-creation | Co-designing the ECHO game concept: gameplay loop, asymmetric roles (Prey/Predator), audio signature system, QTE gyro mechanic, horror design pillars, SDK requirements, acceptance criteria, backlog decomposition | `docs/game-dev/echo.md` |
+| Claude (Anthropic) | Visual and sound identity: logo, colour palette, style and identity guides, synthesized interface sounds and jingle, logo intro animation, loaders, logo component and their tests | `docs/brand/`, `packages/ui/`, `apps/console/src/components/Logo.tsx` |
 | *to be completed* | | |
 
 Update this table in the same pull request as the work it describes.

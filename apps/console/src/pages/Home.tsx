@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoom } from "../api/rooms";
-import { subscribeToRoom, onRoomState } from "../api/socket";
+import { subscribeToRoom, onRoomState, startDemoGame, stopGame } from "../api/socket";
 import { Logo } from "../components/Logo";
 import { RoomCode } from "../components/RoomCode";
 import { RoomQRCode } from "../components/RoomQRCode";
@@ -34,8 +34,13 @@ export function Home() {
     }
   }
 
+  function handleFullscreen() {
+    document.documentElement.requestFullscreen?.();
+  }
+
   const players = room?.players ?? [];
   const hostId = room?.hostId ?? null;
+  const gameRunning = !!room?.game;
 
   return (
     <main
@@ -49,13 +54,14 @@ export function Home() {
         textAlign: "center",
       }}
     >
-      <Logo size={56} />
+      <Logo height={56} />
+
       <h1 style={{ marginTop: 24, letterSpacing: "0.05em" }}>BYOC</h1>
       <p
         style={{
           fontSize: "var(--size-subtitle)",
           fontWeight: 500,
-          color: "var(--brume-2)",
+          color: "var(--byoc-mist-2)",
           marginTop: 12,
           maxWidth: 700,
         }}
@@ -64,18 +70,21 @@ export function Home() {
       </p>
 
       {!created && (
-        <div style={{ marginTop: 64 }}>
-          <button
-            className="btn-primary"
-            onClick={handleCreate}
-            disabled={loading}
-          >
+        <div style={{ marginTop: 64, display: "flex", gap: 16 }}>
+          <button className="btn-primary" onClick={handleCreate} disabled={loading}>
             {loading ? "Creating…" : "Create a room"}
+          </button>
+          <button className="btn-primary" onClick={handleFullscreen}>
+            Full screen
           </button>
           {error && (
             <p
               role="alert"
-              style={{ marginTop: 24, color: "var(--erreur)", fontSize: 18 }}
+              style={{
+                marginTop: 24,
+                color: "var(--byoc-error)",
+                fontSize: 18,
+              }}
             >
               {error}
             </p>
@@ -90,7 +99,7 @@ export function Home() {
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 40,
+            gap: 32,
             width: "100%",
             maxWidth: 1000,
           }}
@@ -101,16 +110,31 @@ export function Home() {
 
           <RoomQRCode joinPath={created.joinPath} />
 
-          <p style={{ fontSize: 18, color: "var(--brume-2)" }}>
+          <p style={{ fontSize: 18, color: "var(--byoc-mist-2)" }}>
             Scan the QR code with your phone to join.
           </p>
+
+          <div style={{ display: "flex", gap: 16 }}>
+            <button className="btn-primary" onClick={handleFullscreen}>
+              Full screen
+            </button>
+            {!gameRunning ? (
+              <button className="btn-primary" onClick={() => startDemoGame(created.code)}>
+                Start demo game
+              </button>
+            ) : (
+              <button className="btn-primary" onClick={() => stopGame(created.code)}>
+                Stop demo game
+              </button>
+            )}
+          </div>
 
           <div style={{ width: "100%" }}>
             <h2
               style={{
                 fontSize: 22,
                 marginBottom: 20,
-                color: "var(--lilas)",
+                color: "var(--byoc-lilac)",
                 fontWeight: 500,
               }}
             >

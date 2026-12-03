@@ -6,7 +6,7 @@ export function RoomCode({ code }: { code: string }) {
           fontFamily: "var(--font-body)",
           fontSize: "var(--size-subtitle)",
           fontWeight: 500,
-          color: "var(--lilas)",
+          color: "var(--byoc-lilac, #B9A3F0)",
           marginBottom: 8,
         }}
       >
@@ -19,7 +19,7 @@ export function RoomCode({ code }: { code: string }) {
           fontWeight: 500,
           fontSize: "var(--size-code)",
           letterSpacing: "0.2em",
-          color: "var(--soleil)",
+          color: "var(--byoc-sun, #FFD23F)",
           lineHeight: 1,
         }}
       >

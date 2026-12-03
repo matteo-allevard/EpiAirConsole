@@ -6,6 +6,9 @@ describe("RoomManager", () => {
     const m = new RoomManager();
     const room = m.create();
     expect(room.code).toMatch(/^[A-HJ-KM-NP-Z2-9]{4}$/);
+    expect(room.players).toEqual([]);
+    expect(room.hostId).toBeNull();
+    expect(room.game).toBeNull();
   });
 
   it("supports multiple rooms in parallel", () => {
@@ -13,7 +16,7 @@ describe("RoomManager", () => {
     const codes = new Set<string>();
     for (let i = 0; i < 50; i++) codes.add(m.create().code);
     expect(m.size()).toBe(50);
-    expect(codes.size).toBe(50); // no collision
+    expect(codes.size).toBe(50);
   });
 
   it("retrieves a room by code, case-insensitive", () => {
@@ -34,7 +37,6 @@ describe("RoomManager", () => {
     expect(m.get(room.code)).toBeUndefined();
   });
 });
-
 
 describe("RoomManager — players", () => {
   it("adds a player with a valid pseudo and avatar", () => {
@@ -57,17 +59,13 @@ describe("RoomManager — players", () => {
   it("rejects a pseudo that is too short", () => {
     const m = new RoomManager();
     const room = m.create();
-    expect(() => m.addPlayer(room.code, "A", "🦊")).toThrow(
-      /between 2 and 20/,
-    );
+    expect(() => m.addPlayer(room.code, "A", "🦊")).toThrow(/between 2 and 20/);
   });
 
   it("rejects a pseudo that is too long", () => {
     const m = new RoomManager();
     const room = m.create();
-    expect(() => m.addPlayer(room.code, "A".repeat(21), "🦊")).toThrow(
-      /between 2 and 20/,
-    );
+    expect(() => m.addPlayer(room.code, "A".repeat(21), "🦊")).toThrow(/between 2 and 20/);
   });
 
   it("falls back to the first avatar if the avatar is unknown", () => {
@@ -98,7 +96,7 @@ describe("RoomManager — players", () => {
     expect(removed?.pseudo).toBe("Alice");
     expect(m.get(room.code)?.players).toHaveLength(1);
   });
-  
+
   it("returns undefined when removing an unknown player", () => {
     const m = new RoomManager();
     const room = m.create();
@@ -122,7 +120,6 @@ describe("RoomManager — host", () => {
     const b = m.addPlayer(room.code, "Bob", "🐸");
     expect(a.isHost).toBe(true);
     expect(b.isHost).toBe(false);
-    expect(m.get(room.code)?.hostId).toBe(a.player.id);
   });
 
   it("promotes the next player when the host leaves", () => {
@@ -149,5 +146,35 @@ describe("RoomManager — host", () => {
     const b = m.addPlayer(room.code, "Bob", "🐸");
     m.removePlayer(room.code, b.player.id);
     expect(m.get(room.code)?.hostId).toBe(a.player.id);
+  });
+});
+
+describe("RoomManager — game", () => {
+  it("starts a game with a layout", () => {
+    const m = new RoomManager();
+    const room = m.create();
+    m.addPlayer(room.code, "Alice", "🦊");
+    const updated = m.startGame(room.code, "demo", {
+      components: [{ type: "label", text: "Demo" }],
+    });
+    expect(updated.game).not.toBeNull();
+    expect(updated.game?.name).toBe("demo");
+  });
+
+  it("rejects starting a second game", () => {
+    const m = new RoomManager();
+    const room = m.create();
+    m.addPlayer(room.code, "Alice", "🦊");
+    m.startGame(room.code, "demo", { components: [] });
+    expect(() => m.startGame(room.code, "demo2", { components: [] })).toThrow(/already running/);
+  });
+
+  it("stops a game", () => {
+    const m = new RoomManager();
+    const room = m.create();
+    m.addPlayer(room.code, "Alice", "🦊");
+    m.startGame(room.code, "demo", { components: [] });
+    const stopped = m.stopGame(room.code);
+    expect(stopped.game).toBeNull();
   });
 });
