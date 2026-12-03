@@ -19,7 +19,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Continuous deployment on Render: `render.yaml` Blueprint for the server, console and controller, deployed after the CI passes on `main`
 - Production build of the server (esbuild bundle) and `npm start`
 - ADR 0004: hosting on Render (real-time server as a web service, console and controller as static sites)
-
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
 - HTTP test for room creation (`POST /api/rooms`)
@@ -36,6 +35,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - ADR 0003: English for code and documentation
 - ECHO action game concept (E8-01): asymmetric horror, pure-sound gameplay, both roles fully playable without sight (`docs/game-dev/echo.md`)
 - Room creation flow (E3-01): the host opens the console, clicks "Create a room", and gets a short non-guessable code plus a QR code. The server supports multiple rooms in parallel with unique 4-character codes.
+- Player join flow (E3-02): pseudo + avatar picker, Socket.IO join handshake, 8-player cap, first joiner becomes host, silent promotion on leave
+- Console full-screen toggle (E4-01)
+- Controller displays game layout via a temporary demo trigger (E5-01) — real game start lands in E4-02
+- Local phone join guide with firewall, port conflicts and troubleshooting (E14-01, `docs/technical/local-phone.md`)
+- `VERSION` file and `## Version` section in README (E1-08)
 - Product identity (E2): Byoc logo, Night violet palette with WCAG contrast ratios, two-page style guide and full identity guide in `docs/brand/`
 - Sound identity (E2-03): interface sounds, one note per player, startup jingle and room ambience, synthesized in the browser and can be turned off
 - `@byoc/ui` package with brand tokens, motion tokens, spinner, progress bar, skeleton, beacon loader and sounds
