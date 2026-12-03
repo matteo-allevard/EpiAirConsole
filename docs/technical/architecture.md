@@ -8,19 +8,24 @@
 | --- | --- | --- |
 | Console | `apps/console` | Main screen: rooms, waiting room, catalog, end screen; hosts the running game in an iframe |
 | Controller | `apps/controller` | Phone web app: joins a room, renders the controller described by the game, reads sensors |
-| Real-time server | `apps/server` | Rooms, players, reconnection, host handover, validation of every action |
-| SDK | `packages/sdk` | Screen side and controller side API used by games |
-| Controller UI | `packages/controller-ui` | Controller components (buttons, joystick, drawing…) |
-| Protocol | `packages/protocol` | Shared message types |
-| Games | `games/*` | Game packages with their manifest |
+| Real-time server | `apps/server` | Rooms, players, reconnection, host handover, validation of every action; relays game messages, never runs a game |
+| SDK | `packages/sdk` | Public API used by a game inside its iframe: players, inputs, controller layouts, feedback, lifecycle, accessibility options |
+| UI | `packages/ui` | Brand tokens, sounds, loaders, and the controller components that draw a layout (buttons, joystick, drawing…) |
+| Protocol | `packages/protocol` | Shared message types, controller layout schema, manifest schema |
+| Games | `games/*` | Static web pages with their manifest, loaded in a sandboxed iframe on the console |
 
 ## Data flow
 
-*To be written: room creation, join, input from phone to game, game to phone (controller layout, private messages, vibration).*
+*To be written: room creation, join.*
+
+**During a game** ([ADR 0005](../adr/0005-sdk-architecture.md)):
+
+- **Input, phone to game:** phone → server (checks the component against the player's current layout, the value, the rate limit) → console → game iframe (`postMessage`).
+- **Controller, game to phone:** game → console → server → only the targeted phones. The server keeps each player's current layout and sends it back to a phone that reconnects. Private messages and vibration follow the same path, to one player only.
 
 ## Stack
 
-See [ADR 0001](../adr/0001-typescript-monorepo-stack.md) and [ADR 0002](../adr/0002-game-isolation-iframe.md).
+See [ADR 0001](../adr/0001-typescript-monorepo-stack.md), [ADR 0002](../adr/0002-game-isolation-iframe.md) and [ADR 0005](../adr/0005-sdk-architecture.md).
 
 ## Still to document
 

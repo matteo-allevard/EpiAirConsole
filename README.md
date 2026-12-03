@@ -197,10 +197,10 @@ Every pull request runs lint, formatting, type checks, tests with coverage and t
 │   ├── controller/       # Phone controller web app
 │   └── server/           # Real-time server: rooms, players, validation
 ├── packages/
-│   ├── sdk/              # Game SDK (screen side and controller side)
-│   ├── controller-ui/    # Controller components (buttons, joystick, drawing…)
+│   ├── sdk/              # Game SDK, used by each game in its iframe
+│   ├── ui/               # Brand, sounds, loaders and controller components
 │   └── protocol/         # Shared message types between all parts
-├── games/                # The games, each one a package with its manifest
+├── games/                # The games, each one a static web page with its manifest
 ├── e2e/                  # End-to-end tests (Playwright)
 ├── load-tests/           # Load tests with simulated players
 ├── docs/                 # All documentation (see below)
@@ -243,6 +243,7 @@ We use AI tools and declare them here, as our AI usage policy requires. Each tea
 | DeepSeek — co-creation | Co-designing the ECHO game concept: gameplay loop, asymmetric roles (Prey/Predator), audio signature system, QTE gyro mechanic, horror design pillars, SDK requirements, acceptance criteria, backlog decomposition | `docs/game-dev/echo.md` |
 | Claude (Anthropic) | Visual and sound identity: logo, colour palette, style and identity guides, synthesized interface sounds and jingle, logo intro animation, loaders, logo component and their tests | `docs/brand/`, `packages/ui/`, `apps/console/src/components/Logo.tsx` |
 | DeepSeek — co-creation | Co-designing the Aetherhold game concept: asymmetric roles (Attacker/Defender), phase structure, combat resolution rules, controller switching per phase, reconnection behaviour, accessibility features | `docs/game-dev/aetherhold.md` |
+| Claude (Anthropic) and DeepSeek — co-creation | Drafting ADR 0005 (SDK architecture and game contract): options, runtime model, manifest and controller layout schemas, public API; aligning the architecture documentation with it | `docs/adr/0005-sdk-architecture.md`, `docs/architecture/`, `docs/technical/architecture.md`, `docs/game-dev/README.md` |
 | *to be completed* | | |
 
 Update this table in the same pull request as the work it describes.
