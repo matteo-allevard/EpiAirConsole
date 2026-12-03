@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SDK test</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 32px;
+        min-height: 100vh;
+        box-sizing: border-box;
+        background: #1b1530;
+        color: #f5f1ff;
+        font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+        font-size: 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+      }
+      #status {
+        color: #a89fc4;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 32px;
+        margin-top: 24px;
+      }
+      ul,
+      ol {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        padding: 8px 0;
+        border-bottom: 1px solid #3a2f5e;
+      }
+      .disconnected {
+        color: #a89fc4;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>SDK test</h1>
+      <p id="status" role="status">Connecting to the console…</p>
+      <div class="columns">
+        <section aria-labelledby="players-title">
+          <h2 id="players-title">Players (<span id="count">0</span>)</h2>
+          <ul id="players"></ul>
+        </section>
+        <section aria-labelledby="events-title">
+          <h2 id="events-title">Events</h2>
+          <ol id="events" aria-live="polite"></ol>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
