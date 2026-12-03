@@ -1,6 +1,6 @@
 # ADR 0005: SDK architecture and game contract
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 - **Deciders:** Clément, Mattéo, Samuel
 - **Related:** [ADR 0001](0001-typescript-monorepo-stack.md) (stack), [ADR 0002](0002-game-isolation-iframe.md) (games in sandboxed iframes), [ADR 0003](0003-english-only.md) (English), [`dependency-rules.md`](../architecture/dependency-rules.md), [`game-dev/README.md`](../game-dev/README.md)
