@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Production build of the server (esbuild bundle) and `npm start`
 - ADR 0004: hosting on Render (real-time server as a web service, console and controller as static sites)
 - ADR 0005: SDK architecture and game contract. Games run in a sandboxed iframe on the console and use `@byoc/sdk`, phones show controllers described in JSON, and the server relays and validates without running any game
+- Screen SDK (E7-02): `@byoc/sdk` with `connect()`, the player list (nickname, avatar, host, connection) and the `playerJoin`, `playerLeave` and `playerReconnect` events; the console runs a game in a sandboxed iframe and keeps it informed of the players; game messages and their validators in `@byoc/protocol`
+- `games/sdk-test`, a test game that shows the players and the SDK events, and a development-only preview page (`/dev/game-host`) to run a game with simulated players
+- SDK reference for game developers (`docs/game-dev/sdk-reference.md`)
 
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
@@ -46,5 +49,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The console shows the Byoc logo and uses the shared brand tokens (E2-01)
 - Folder tree, dependency rules, architecture overview, game developer guide and README project structure follow ADR 0005: no controller-side SDK, no `packages/controller-ui`, the server never loads a game, `@byoc/` package names
+- `games/*` are npm workspaces; `@byoc/protocol` has a single entry point (`index.ts`) and its own tests
+- README features: one SDK, used by the game on the console, instead of a screen-side and a controller-side SDK (ADR 0005)
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main
