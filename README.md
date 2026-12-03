@@ -1,7 +1,5 @@
 <!--
   TODO:
-  - [ ] Replace <DEPLOY_URL> placeholder
-  - [ ] Add the CI status badge once the GitHub Actions workflow exists
   - [ ] Add screenshots of the console and the controller
   - [ ] Check that every command below actually works on a fresh clone
 -->
@@ -19,7 +17,7 @@ Byoc is first of all a **platform**. Any developer can build a game for it with 
 
 > **Project status: early development (Sprint 1).** Most features listed below are planned, not built yet. The [roadmap](#roadmap) shows what is done.
 
-**Try it online:** <DEPLOY_URL> *(the server sleeps when unused: the first visit can take about a minute)*
+**Try it online:** https://byoc-console.onrender.com *(the server sleeps when unused: the first visit can take about a minute)*
 
 <!-- TODO: screenshots
 ![Console waiting room](docs/assets/screenshot-console.png)
