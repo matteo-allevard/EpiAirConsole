@@ -6,11 +6,11 @@ The console, the controller and the real-time server are hosted on [Render](http
 
 | App | URL | Render service |
 | --- | --- | --- |
-| Console | https://byoc-console.onrender.com *(to confirm)* | `byoc-console` (static site) |
-| Controller | https://byoc-controller.onrender.com *(to confirm)* | `byoc-controller` (static site) |
-| Real-time server | https://byoc-server.onrender.com *(to confirm)* | `byoc-server` (web service, free plan, Frankfurt) |
+| Console | https://byoc-console.onrender.com | `byoc-console` (static site) |
+| Controller | https://byoc-controller.onrender.com | `byoc-controller` (static site) |
+| Real-time server | https://byoc-server.onrender.com | `byoc-server` (web service, free plan, Frankfurt) |
 
-Render adds a random suffix to a URL when the name is already taken: always check the real URL in the Render dashboard.
+If a service is ever recreated, Render may add a random suffix to its URL when the name is taken: update this table and the environment variables below.
 
 ## How a change goes live
 
