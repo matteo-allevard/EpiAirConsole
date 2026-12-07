@@ -105,11 +105,14 @@ export function registerHandlers(io: Server, manager: RoomManager): void {
     });
 
     socket.on("disconnect", () => {
-      if (data.role === "player" && data.code && data.playerId) {
-        const removed = manager.removePlayer(data.code, data.playerId);
+      const current = socket.data as SocketData;
+      if (current.role === "player" && current.code && current.playerId) {
+        const removed = manager.removePlayer(current.code, current.playerId);
         if (removed) {
-          const room = manager.get(data.code);
-          if (room) io.to(consoleRoom(data.code)).emit(EVENTS.ROOM_STATE, room);
+          const room = manager.get(current.code);
+          if (room) {
+            io.to(consoleRoom(current.code)).emit(EVENTS.ROOM_STATE, room);
+          }
         }
       }
     });

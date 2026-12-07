@@ -10,6 +10,9 @@
     "apps/*",
     "packages/*"
   ],
+  "overrides": {
+    "ws": "^8.23.1"
+  },
   "scripts": {
     "check": "node scripts/check-env.mjs",
     "predev": "npm run check",
@@ -52,5 +55,8 @@
     "*.{json,yml,yaml,css,html}": [
       "prettier --write"
     ]
+  },
+  "dependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }

@@ -1,18 +1,8 @@
 import type { Player } from "@byoc/protocol";
 
-export function PlayersList({
-  players,
-  hostId,
-}: {
-  players: Player[];
-  hostId: string | null;
-}) {
+export function PlayersList({ players, hostId }: { players: Player[]; hostId: string | null }) {
   if (players.length === 0) {
-    return (
-      <p style={{ color: "var(--brume-2)", fontSize: 18, margin: 0 }}>
-        Waiting for players…
-      </p>
-    );
+    return <p style={{ color: "var(--brume-2)", fontSize: 18, margin: 0 }}>Waiting for players…</p>;
   }
 
   return (
@@ -42,9 +32,7 @@ export function PlayersList({
               gap: 8,
               minWidth: 120,
               position: "relative",
-              border: isHost
-                ? "2px solid var(--soleil)"
-                : "2px solid transparent",
+              border: isHost ? "2px solid var(--soleil)" : "2px solid transparent",
             }}
           >
             {isHost && (

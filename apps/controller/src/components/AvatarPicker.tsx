@@ -33,9 +33,7 @@ export function AvatarPicker({
               minHeight: 64,
               minWidth: 64,
               borderRadius: "var(--radius-button)",
-              border: selected
-                ? "3px solid var(--soleil)"
-                : "3px solid transparent",
+              border: selected ? "3px solid var(--soleil)" : "3px solid transparent",
               background: "var(--nuit-2)",
               cursor: "pointer",
             }}

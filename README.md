@@ -244,6 +244,7 @@ We use AI tools and declare them here, as our AI usage policy requires. Each tea
 | Claude (Anthropic) | Drafting documentation, planning the product backlog, project tooling | README, CONTRIBUTING, product roadmap |
 | DeepSeek — co-creation | Co-designing the ECHO game concept: gameplay loop, asymmetric roles (Prey/Predator), audio signature system, QTE gyro mechanic, horror design pillars, SDK requirements, acceptance criteria, backlog decomposition | `docs/game-dev/echo.md` |
 | Claude (Anthropic) | Visual and sound identity: logo, colour palette, style and identity guides, synthesized interface sounds and jingle, logo intro animation, loaders, logo component and their tests | `docs/brand/`, `packages/ui/`, `apps/console/src/components/Logo.tsx` |
+| DeepSeek — co-creation | Co-designing the Aetherhold game concept: asymmetric roles (Attacker/Defender), phase structure, combat resolution rules, controller switching per phase, reconnection behaviour, accessibility features | `docs/game-dev/aetherhold.md` |
 | *to be completed* | | |
 
 Update this table in the same pull request as the work it describes.
