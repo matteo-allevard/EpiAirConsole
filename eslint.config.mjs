@@ -16,7 +16,13 @@ export default tseslint.config(
 
   // Node.js code: server, scripts, config files
   {
-    files: ["apps/server/**/*.ts", "scripts/**/*.mjs", "*.mjs", "**/vite.config.ts"],
+    files: [
+      "apps/server/**/*.ts",
+      "scripts/**/*.mjs",
+      "*.mjs",
+      "**/vite.config.ts",
+      "apps/console/vite-plugins/**/*.ts",
+    ],
     languageOptions: { globals: globals.node },
   },
 
