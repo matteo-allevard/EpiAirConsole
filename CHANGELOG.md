@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Screen SDK (E7-02): `@byoc/sdk` with `connect()`, the player list (nickname, avatar, host, connection) and the `playerJoin`, `playerLeave` and `playerReconnect` events; the console runs a game in a sandboxed iframe and keeps it informed of the players; game messages and their validators in `@byoc/protocol`
 - `games/sdk-test`, a test game that shows the players and the SDK events, and a development-only preview page (`/dev/game-host`) to run a game with simulated players
 - SDK reference for game developers (`docs/game-dev/sdk-reference.md`)
+- Game manifest (E7-04): schema and validator in `@byoc/protocol`, with fixed lists of components, sensors, requirements, iframe permissions and accessibility features; the console builds its game catalog from `games/*/manifest.json`, leaves out an invalid game and says why, and builds each game into `dist/games/<id>/`. Adding a game is adding its folder
+- Game manifest reference for game developers (`docs/game-dev/manifest-reference.md`)
 
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
@@ -51,5 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Folder tree, dependency rules, architecture overview, game developer guide and README project structure follow ADR 0005: no controller-side SDK, no `packages/controller-ui`, the server never loads a game, `@byoc/` package names
 - `games/*` are npm workspaces; `@byoc/protocol` has a single entry point (`index.ts`) and its own tests
 - README features: one SDK, used by the game on the console, instead of a screen-side and a controller-side SDK (ADR 0005)
+- The console runs a game from its manifest: the iframe loads the `entry` page and only gets the sandbox permissions the manifest lists; the preview page (`/dev/game-host`) lists the games of the catalog and the folders left out
+- Render serves `/games/*` with `Access-Control-Allow-Origin: *` and redeploys the console when `games/`, `packages/sdk/` or `packages/ui/` change
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main

@@ -105,7 +105,7 @@ The `games/sdk-test` game shows the players and every event it receives. To run 
 2. Open <http://localhost:5173/dev/game-host> (development only).
 3. Add players, disconnect, reconnect and remove them, and watch the game react.
 
-To preview another game, add `?game=<folder name>`. The controller simulator of the developer mode (E7-01) will replace this page.
+Pick another game in the list of the page, or open it directly with `?game=<id>`. A game appears in the list once its `manifest.json` is valid: see the [manifest reference](manifest-reference.md). The controller simulator of the developer mode (E7-01) will replace this page.
 
 ## How it works
 
