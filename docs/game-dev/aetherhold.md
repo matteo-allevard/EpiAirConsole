@@ -22,7 +22,7 @@ E10 asks for a game that proves three capabilities of the platform, not just any
 | Controller switching during a game (E6-05) | Three manettes per phase: Preparation (place units), Combat (cast a spell), Result (read the log). |
 | Turn management (E7-05) | Five phases, each with a timed Preparation, an auto-resolved Combat, and a Result screen with a score. |
 | Reconnection (E3-04) | Combat is auto-resolved: a disconnected player returns after combat with no penalty, because the phase does not depend on them. |
-| Server authority (E3-08) | The server holds both hands, resolves combat, and reveals the log. |
+| Server validation (E3-08) | The game, on the console, holds both hands, resolves combat and reveals the log ([ADR 0005](../adr/0005-sdk-architecture.md)); the server only accepts inputs that are in each player's current controller. |
 | Private messages (E7-06) | Each player's units are hidden until the reveal. |
 | SDK accessibility options (E7-08) | Slow mode, colour-blind modes, reduced motion, screen reader log. |
 
@@ -57,7 +57,7 @@ A game is **five phases**. Each phase has the same structure.
 | --- | --- | --- | --- |
 | **Preparation** | Both phones | 90 s (180 s in slow mode) | Both players spend mana and place units, floor by floor. The Defender also places one trap. The opponent sees nothing. |
 | **Reveal** | Console | 5 s | Every placed unit is revealed on the tower. Nothing can change after this point. |
-| **Combat** | Console | 10 to 20 s (auto) | The server resolves combat floor by floor, from the base to the summit. Each player may cast a single spell during the first 5 s of Combat, from their phone. |
+| **Combat** | Console | 10 to 20 s (auto) | The game resolves combat floor by floor, from the base to the summit. Each player may cast a single spell during the first 5 s of Combat, from their phone. |
 | **Crystal damage** | Console | 5 s | Surviving Attacker units on the summit deal 1 damage each to the crystal. |
 | **Result** | Both phones | 30 s (60 s in slow mode) | Both players see the combat log (who died, who survived, crystal HP), then confirm "next phase". |
 
@@ -80,7 +80,7 @@ A game is **five phases**. Each phase has the same structure.
 
 ## Rules made precise
 
-1. **Simultaneous placement.** Neither player sees the opponent's units during Preparation. The server holds both hands.
+1. **Simultaneous placement.** Neither player sees the opponent's units during Preparation. The game holds both hands and shows each player only their own.
 2. **Mana.** Starts at 5, +5 per phase. Unspent mana is lost. No hoarding.
 3. **Unit limit per floor.** Maximum **4 units** per side per floor.
 4. **Trap.** The Defender places one trap per phase, on any floor except the summit. It triggers once on the next Combat. The Defender sees it. The Attacker never does, until it triggers.
@@ -90,7 +90,7 @@ A game is **five phases**. Each phase has the same structure.
    Each player casts **at most one spell per Combat**, during the first 5 s of the Combat. If both cast on the same tick, both resolve.
 6. **Crystal damage.** A surviving Attacker unit on the summit deals **1 damage per phase** to the crystal, once per unit, once per phase.
 7. **No ties.** The crystal is either alive (Defender) or at 0 HP (Attacker).
-8. **Simultaneous phases.** The phase is the turn: both players play at the same time, the server resolves, and the next phase starts. That is the platform's definition of a turn (E7-05).
+8. **Simultaneous phases.** The phase is the turn: both players play at the same time, the game resolves, and the next phase starts. That is the platform's definition of a turn (E7-05).
 
 ## Controllers used
 
@@ -111,7 +111,7 @@ Aetherhold is built so that a disconnection never breaks a phase.
 | Disconnect during | What happens |
 | --- | --- |
 | **Preparation** | The 90 s timer runs. A player who reconnects in time keeps placing. Otherwise their placement is confirmed as-is (possibly empty) and the phase proceeds. |
-| **Combat** | Combat is resolved by the server. The disconnected player misses the live view but reconnects before **Result** and sees the log. **Their spell is not cast**, since it must be triggered from the phone. |
+| **Combat** | Combat is resolved by the game. The disconnected player misses the live view but reconnects before **Result** and sees the log. **Their spell is not cast**, since it must be triggered from the phone. |
 | **Result** | The 30 s timer runs. A player who reconnects in time confirms. Otherwise "Next phase" fires automatically at the end of the timer. |
 
 The grace period is 60 s (the platform's `RECONNECT_GRACE_SECONDS`). After that, the player is removed and the game is forfeited to their opponent.
@@ -131,7 +131,7 @@ The grace period is 60 s (the platform's `RECONNECT_GRACE_SECONDS`). After that,
 | Private messages (E7-06) | Each player's hand is hidden from the opponent until the reveal |
 | Controller switching (E6-05) | Three manettes per phase, each tied to a phase |
 | Game lifecycle and turns (E7-05) | Five phases, each with Preparation, Combat and Result |
-| Server authority (E3-08) | The server holds hands, resolves combat, reveals the log |
+| Server validation (E3-08) | The game holds the hands, resolves combat and reveals the log; the server validates every input against the current controller |
 | Reconnection (E3-04) | Timers on Preparation and Result let a disconnected player return cleanly |
 | Targeted vibration (E7-06) | Crystal damage vibrates the Defender's phone only |
 | Achievements (E11-03) | See below |

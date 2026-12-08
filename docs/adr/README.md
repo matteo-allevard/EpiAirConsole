@@ -11,5 +11,6 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0003](0003-english-only.md) | English for code and documentation | Accepted |
 | [0004](0004-hosting-on-render.md) | Hosting on Render | Accepted |
 | [0005](0005-sdk-architecture.md) | SDK architecture and game contract | Accepted |
+| [0006](0006-games-in-typescript-no-engine.md) | Our games in TypeScript, no game engine | Accepted |
 
-Decisions still to record: game rendering library, product name and identity, accounts database.
+Decisions still to record: product name and identity, accounts database.

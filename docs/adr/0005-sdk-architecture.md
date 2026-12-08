@@ -112,7 +112,7 @@ games/<id>/
 └── ...             # built JavaScript, images, sounds
 ```
 
-A game may use any language that compiles to JavaScript or WebAssembly, and any drawing library (the choice for our three games gets its own ADR, as ADR 0001 planned). At build time, the console reads every `games/*/manifest.json`, validates it, and builds the catalog. Adding a game means adding its folder: no platform code changes (E7-04).
+A game may use any language that compiles to JavaScript or WebAssembly, and any drawing library (the choice for our three games is [ADR 0006](0006-games-in-typescript-no-engine.md)). At build time, the console reads every `games/*/manifest.json`, validates it, and builds the catalog. Adding a game means adding its folder: no platform code changes (E7-04).
 
 The console serves each game under `/games/<id>/`. The iframe gets `sandbox="allow-scripts"` plus only the permissions listed in the manifest's `permissions` field. Phones load the game's sounds from the console's address, so the console's static site sends an `Access-Control-Allow-Origin` header for `/games/*` (set in `render.yaml`).
 
