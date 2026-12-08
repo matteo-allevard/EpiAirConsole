@@ -270,5 +270,5 @@ sdk.duck(playerId, { amount: 0.4, durationMs: 600 });
 }
 ```
 
-Latency targets: audio cue to ear < 50 ms, haptic cue to vibration < 50 ms, gyro value to server < 100 ms. Server sends state at 20 Hz; controller renders audio locally from cached positions.
+Latency targets: audio cue to ear < 50 ms, haptic cue to vibration < 50 ms, gyro value to the game < 100 ms. The game (on the console) updates the state about 20 times per second and sends each player's cues to their phone through the server ([ADR 0005](../adr/0005-sdk-architecture.md)).
 

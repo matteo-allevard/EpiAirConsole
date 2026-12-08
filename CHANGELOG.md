@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Continuous deployment on Render: `render.yaml` Blueprint for the server, console and controller, deployed after the CI passes on `main`
 - Production build of the server (esbuild bundle) and `npm start`
 - ADR 0004: hosting on Render (real-time server as a web service, console and controller as static sites)
+- ADR 0006: our games in TypeScript, DOM rendering by default, no game engine
 - ADR 0005: SDK architecture and game contract. Games run in a sandboxed iframe on the console and use `@byoc/sdk`, phones show controllers described in JSON, and the server relays and validates without running any game
 
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
