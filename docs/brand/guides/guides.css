@@ -1,0 +1,598 @@
+/* Shared layout of the two PDF guides (A4, printed by headless Chrome).
+   Colours come from the brand tokens; every text colour used here reaches 4.5:1 on its background. */
+@import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500&display=swap");
+@import url("../../../packages/ui/src/brand/tokens.css");
+
+:root {
+  --text-muted: #4e4670; /* 8.2:1 on Paper, 7.5:1 on the tint */
+  --text-faint: #5f577f; /* 6.3:1 on Paper */
+  --rule: #e4def5; /* decorative card borders and table rules */
+  --tint: #f1edfb; /* table headers and callouts */
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--byoc-paper);
+  color: var(--byoc-ink);
+  font-family: var(--byoc-font-text);
+  font-size: 12px;
+  line-height: 1.5;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.page {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  padding: 16mm 16mm 22mm;
+  overflow: hidden;
+  break-after: page;
+  background: var(--byoc-paper);
+}
+
+.page:last-child {
+  break-after: auto;
+}
+
+.page-dark {
+  background: var(--byoc-night);
+  color: var(--byoc-mist);
+}
+
+.page-footer {
+  position: absolute;
+  left: 16mm;
+  right: 16mm;
+  bottom: 9mm;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--byoc-font-mono);
+  font-size: 9px;
+  color: var(--text-faint);
+}
+
+.page-dark .page-footer {
+  border-top-color: var(--byoc-night-3);
+  color: var(--byoc-mist-2);
+}
+
+/* Text */
+.kicker {
+  margin: 0 0 6px;
+  font-family: var(--byoc-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--byoc-violet);
+}
+
+.page-dark .kicker {
+  color: var(--byoc-lilac);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--byoc-font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+h1 {
+  font-size: 30px;
+  line-height: 1.15;
+  margin-bottom: 10px;
+}
+
+h1 em {
+  font-style: italic;
+}
+
+h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 17px;
+  margin: 14px 0 8px;
+}
+
+h2 .num {
+  font-family: var(--byoc-font-mono);
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--byoc-violet);
+}
+
+h3 {
+  font-size: 13.5px;
+  margin: 16px 0 7px;
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+.lead {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  max-width: 152mm;
+}
+
+.note {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+code,
+.mono {
+  font-family: var(--byoc-font-mono);
+  font-size: 0.92em;
+}
+
+a {
+  color: var(--byoc-violet);
+  text-decoration: underline;
+}
+
+/* Cards and grids */
+.grid {
+  display: grid;
+  gap: 10px;
+}
+
+.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.card {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  padding: 11px 13px;
+}
+
+.card h4 {
+  margin: 0 0 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.card p {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* Logo tiles */
+.logo-tile {
+  height: 25mm;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  display: grid;
+  place-items: center;
+  background: #fff;
+}
+
+.logo-tile img {
+  width: 76%;
+}
+
+.logo-tile img.icon {
+  width: auto;
+  height: 19mm;
+}
+
+.logo-tile.night {
+  background: var(--byoc-night);
+  border-color: var(--byoc-night);
+}
+
+.logo-tile.night-2 {
+  background: var(--byoc-night-2);
+  border-color: var(--byoc-night-2);
+}
+
+.caption {
+  margin-top: 4px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+/* Colour swatches: the name sits under the colour, so every label is on white */
+.swatch {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.swatch .chip {
+  position: relative;
+  height: 8mm;
+}
+
+.swatch .chip .badge {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+}
+
+.swatch .chip.outlined {
+  box-shadow: inset 0 -1px 0 var(--rule);
+}
+
+.swatch .body {
+  padding: 6px 9px 8px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.swatch .name {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--byoc-ink);
+}
+
+.swatch .hex {
+  display: block;
+  font-family: var(--byoc-font-mono);
+  font-size: 9px;
+  color: var(--byoc-ink);
+}
+
+.swatch .ratio {
+  display: block;
+  font-weight: 700;
+  color: var(--byoc-ink);
+}
+
+.rule-card {
+  border: 1.5px dashed var(--byoc-violet);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--byoc-ink);
+  background: var(--tint);
+}
+
+.rule-card code {
+  white-space: nowrap;
+}
+
+.rule-card strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+}
+
+.sub-label {
+  margin: 0 0 6px;
+  font-family: var(--byoc-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* Player strip */
+.players {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  padding: 13px 12px;
+  border-radius: 14px;
+  background: var(--byoc-night);
+  color: var(--byoc-mist);
+  text-align: center;
+}
+
+.player-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-family: var(--byoc-font-display);
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--byoc-night);
+}
+
+.players .hex {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--byoc-font-mono);
+  font-size: 8.5px;
+}
+
+.players .tone {
+  display: block;
+  font-size: 9.5px;
+  color: var(--byoc-mist-2);
+}
+
+.dot-sm {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-family: var(--byoc-font-display);
+  font-weight: 800;
+  font-size: 9.5px;
+  color: var(--byoc-night);
+}
+
+/* Component demos */
+.demo {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--byoc-night);
+  color: var(--byoc-mist);
+}
+
+.demo.light {
+  background: #fff;
+  border: 1px solid var(--rule);
+  color: var(--byoc-ink);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: var(--byoc-radius-button);
+  font-weight: 700;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--byoc-sun);
+  color: var(--byoc-night);
+}
+
+.btn-secondary {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--byoc-lilac);
+  color: var(--byoc-mist);
+}
+
+.btn-light {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--byoc-violet);
+  color: var(--byoc-ink);
+}
+
+.focused {
+  outline: 3px solid var(--byoc-focus);
+  outline-offset: 3px;
+}
+
+.field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 9.5px;
+  color: var(--byoc-mist-2);
+}
+
+.field .input {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  min-width: 96px;
+  padding: 0 11px;
+  border-radius: var(--byoc-radius-button);
+  background: var(--byoc-night-2);
+  box-shadow: inset 0 0 0 2px var(--byoc-line);
+  color: var(--byoc-mist);
+  font-size: 11.5px;
+}
+
+.link {
+  align-self: center;
+  color: var(--byoc-lilac);
+  font-weight: 700;
+  font-size: 11.5px;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  white-space: nowrap;
+}
+
+.demo.light .link {
+  color: var(--byoc-violet);
+}
+
+.demo .spacer {
+  flex: 1;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--rule);
+  background: #fff;
+  font-size: 10.5px;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+th {
+  background: var(--tint);
+  font-family: var(--byoc-font-mono);
+  font-weight: 500;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+td.key {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+td.mono,
+td .mono {
+  font-family: var(--byoc-font-mono);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.file {
+  font-family: var(--byoc-font-mono);
+  font-size: 9.5px;
+  color: var(--byoc-violet);
+}
+
+.callout {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--byoc-violet);
+  background: var(--tint);
+  font-size: 10.5px;
+  color: var(--byoc-ink);
+}
+
+/* Do and avoid */
+.rules h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+
+.rules ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.rules li {
+  margin-bottom: 3px;
+}
+
+.mark-do {
+  color: var(--byoc-dark-success);
+}
+
+.mark-avoid {
+  color: var(--byoc-dark-error);
+}
+
+/* Code */
+pre {
+  margin: 0;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--byoc-night);
+  color: var(--byoc-mist);
+  font-family: var(--byoc-font-mono);
+  font-size: 8.6px;
+  line-height: 1.65;
+  white-space: pre;
+}
+
+pre .c {
+  color: var(--byoc-mist-2);
+}
+
+/* Pictures */
+.frame img {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+
+.frame p {
+  margin-top: 4px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.frame b {
+  font-family: var(--byoc-font-mono);
+  color: var(--byoc-ink);
+}
+
+/* Vibration bars: Dark sun bars (vibration) on a light track (pause) */
+.vib {
+  display: flex;
+  height: 10px;
+  margin: 7px 0 6px;
+  border-radius: 5px;
+  background: var(--tint);
+  overflow: hidden;
+}
+
+.vib span {
+  display: block;
+  height: 100%;
+}
+
+.vib .on {
+  background: var(--byoc-dark-sun);
+  border-radius: 3px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--byoc-violet);
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: 2px;
+}
