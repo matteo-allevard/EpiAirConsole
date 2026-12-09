@@ -143,3 +143,56 @@ describe("player events", () => {
     expect(onJoin).toHaveBeenCalledWith(bob);
   });
 });
+
+describe("game.setController", () => {
+  const layout = { components: [{ type: "button" as const, id: "fire", label: "Fire" }] };
+
+  it("sends the layout for every player, one player or several", async () => {
+    const { consoleSide, game } = await connected([alice, bob]);
+    game.setController("all", layout);
+    game.setController("a", layout);
+    game.setController(["a", "b"], layout);
+    expect(consoleSide.sent.slice(1)).toEqual([
+      { type: "setController", payload: { target: "all", layout } },
+      { type: "setController", payload: { target: ["a"], layout } },
+      { type: "setController", payload: { target: ["a", "b"], layout } },
+    ]);
+  });
+
+  it("throws with every problem of an invalid layout, and sends nothing", async () => {
+    const { consoleSide, game } = await connected();
+    const invalid = { components: [{ type: "button", id: "fire" }, { type: "laser" }] };
+    expect(() => game.setController("all", invalid as never)).toThrow(
+      /^setController: invalid layout\n- components\[0\] \(button "fire"\): label must be .*\n- components\[1\] \(laser\): unknown type/
+    );
+    expect(() => game.setController("", layout)).toThrow(/target must be "all"/);
+    expect(() => game.setController(["a", 3] as never, layout)).toThrow(/target must be "all"/);
+    expect(consoleSide.sent).toHaveLength(1);
+  });
+});
+
+describe("input events", () => {
+  it("passes each input to the handlers, unchangeable", async () => {
+    const { consoleSide, game } = await connected();
+    const received: unknown[] = [];
+    game.on("input", (input) => {
+      received.push(input);
+      expect(Object.isFrozen(input)).toBe(true);
+    });
+    consoleSide.input({ playerId: "a", component: "fire", value: { pressed: true } });
+    consoleSide.input({ playerId: "a", component: "move", value: { x: 0.5, y: -1 } });
+    expect(received).toEqual([
+      { playerId: "a", component: "fire", value: { pressed: true } },
+      { playerId: "a", component: "move", value: { x: 0.5, y: -1 } },
+    ]);
+  });
+
+  it("does not change the player list", async () => {
+    const { consoleSide, game } = await connected();
+    const joins = vi.fn();
+    game.on("playerJoin", joins);
+    consoleSide.input({ playerId: "a", component: "fire", value: { pressed: false } });
+    expect(game.players).toEqual([alice]);
+    expect(joins).not.toHaveBeenCalled();
+  });
+});
