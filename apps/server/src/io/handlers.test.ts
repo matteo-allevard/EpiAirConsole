@@ -2,11 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Server, Socket } from "socket.io";
 import type { RoomManager } from "../rooms/manager";
 import { EVENTS } from "@byoc/protocol";
+import { ControllerStore } from "../games/controllers";
 import { registerHandlers } from "./handlers";
 
 type Handler = (...args: unknown[]) => void;
 
-function createHarness() {
+const fireLayout = { components: [{ type: "button" as const, id: "fire", label: "Fire" }] };
+
+function createHarness(controllers = new ControllerStore()) {
   const handlers = new Map<string, Handler>();
   let connectionHandler: ((socket: Socket) => void) | undefined;
 
@@ -36,10 +39,10 @@ function createHarness() {
     removePlayer: vi.fn(),
   };
 
-  registerHandlers(io as unknown as Server, manager as unknown as RoomManager);
+  registerHandlers(io as unknown as Server, manager as unknown as RoomManager, controllers);
   connectionHandler!(socket as unknown as Socket);
 
-  return { handlers, socket, io, manager, emit };
+  return { handlers, socket, io, manager, emit, controllers };
 }
 
 describe("registerHandlers", () => {
@@ -57,6 +60,7 @@ describe("registerHandlers", () => {
     expect(harness.handlers.has(EVENTS.GAME_START)).toBe(true);
     expect(harness.handlers.has(EVENTS.GAME_STOP)).toBe(true);
     expect(harness.handlers.has(EVENTS.PLAYER_INPUT)).toBe(true);
+    expect(harness.handlers.has(EVENTS.CONTROLLER_SET)).toBe(true);
     expect(harness.handlers.has("disconnect")).toBe(true);
   });
 
@@ -95,8 +99,8 @@ describe("registerHandlers", () => {
       });
     });
 
-    it("sends GAME_STARTED when the room already has a game", () => {
-      const game = { id: "game-1" };
+    it("gives the demo game's layout to a player who joins during the game", () => {
+      const game = { name: "demo", layout: fireLayout };
       const room = { code: "ABCD", game };
 
       harness.manager.addPlayer.mockReturnValue({
@@ -114,7 +118,10 @@ describe("registerHandlers", () => {
         vi.fn()
       );
 
-      expect(harness.socket.emit).toHaveBeenCalledWith(EVENTS.GAME_STARTED, game);
+      expect(harness.socket.join).toHaveBeenCalledWith("player:ABCD:player-1");
+      expect(harness.io.to).toHaveBeenCalledWith("player:ABCD:player-1");
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.CONTROLLER_LAYOUT, fireLayout);
+      expect(harness.controllers.get("ABCD", "player-1")).toBe(fireLayout);
     });
 
     it("returns the error when adding a player throws", () => {
@@ -209,6 +216,7 @@ describe("registerHandlers", () => {
       const room = {
         code: "ABCD",
         game: { id: "game-1" },
+        players: [{ id: "p1" }],
       };
 
       harness.manager.startGame.mockReturnValue(room);
@@ -225,6 +233,17 @@ describe("registerHandlers", () => {
       expect(harness.io.to).toHaveBeenCalledWith("console:ABCD");
       expect(harness.emit).toHaveBeenCalledWith(EVENTS.ROOM_STATE, room);
       expect(harness.emit).toHaveBeenCalledWith(EVENTS.GAME_STARTED, room.game);
+      expect(harness.io.to).toHaveBeenCalledWith("player:ABCD:p1");
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.CONTROLLER_LAYOUT, { components: [] });
+    });
+
+    it("does not start a game whose layout is invalid", () => {
+      harness.handlers.get(EVENTS.GAME_START)!({
+        code: "ABCD",
+        name: "Test game",
+        layout: { components: [{ type: "button" }] },
+      });
+      expect(harness.manager.startGame).not.toHaveBeenCalled();
     });
 
     it("ignores errors when starting a game", () => {
@@ -255,6 +274,17 @@ describe("registerHandlers", () => {
       expect(harness.emit).toHaveBeenCalledWith(EVENTS.GAME_STOPPED);
     });
 
+    it("sends every phone that had a layout back to the waiting screen", () => {
+      harness.controllers.set("ABCD", ["p1"], fireLayout);
+      harness.manager.stopGame.mockReturnValue({ code: "ABCD" });
+
+      harness.handlers.get(EVENTS.GAME_STOP)!({ code: "ABCD" });
+
+      expect(harness.io.to).toHaveBeenCalledWith("player:ABCD:p1");
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.CONTROLLER_LAYOUT, null);
+      expect(harness.controllers.get("ABCD", "p1")).toBeUndefined();
+    });
+
     it("ignores errors when stopping a game", () => {
       harness.manager.stopGame.mockImplementation(() => {
         throw new Error("No active game");
@@ -275,22 +305,37 @@ describe("registerHandlers", () => {
       expect(harness.io.to).not.toHaveBeenCalled();
     });
 
-    it("broadcasts input from a registered player", () => {
-      Object.assign(harness.socket.data, {
-        role: "player",
-        code: "ABCD",
-        playerId: "player-1",
-      });
+    it("relays to the console an input that matches the player's layout", () => {
+      Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "player-1" });
+      harness.controllers.set("ABCD", ["player-1"], fireLayout);
 
-      const payload = { action: "move", x: 10, y: 20 };
-
-      harness.handlers.get(EVENTS.PLAYER_INPUT)!(payload);
+      harness.handlers.get(EVENTS.PLAYER_INPUT)!({ component: "fire", value: { pressed: true } });
 
       expect(harness.io.to).toHaveBeenCalledWith("console:ABCD");
       expect(harness.emit).toHaveBeenCalledWith(EVENTS.PLAYER_INPUT, {
         playerId: "player-1",
-        ...payload,
+        component: "fire",
+        value: { pressed: true },
       });
+    });
+
+    it.each([
+      ["without a layout", undefined, { component: "fire", value: { pressed: true } }],
+      ["for an unknown component", fireLayout, { component: "nuke", value: { pressed: true } }],
+      ["with a bad value", fireLayout, { component: "fire", value: { pressed: "yes" } }],
+      ["without a payload", fireLayout, undefined],
+    ])("rejects and logs an input %s", (_, layout, payload) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "player-1" });
+      if (layout) harness.controllers.set("ABCD", ["player-1"], layout);
+
+      harness.handlers.get(EVENTS.PLAYER_INPUT)!(payload);
+
+      expect(harness.io.to).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/^\[server\] Rejected an input of player player-1 in room ABCD: /)
+      );
+      warn.mockRestore();
     });
 
     it("ignores input when player data is incomplete", () => {
@@ -303,6 +348,62 @@ describe("registerHandlers", () => {
         action: "move",
       });
 
+      expect(harness.io.to).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("CONTROLLER_SET", () => {
+    function asConsole(players = [{ id: "p1" }, { id: "p2" }]) {
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.manager.get.mockReturnValue({ code: "ABCD", players });
+    }
+
+    it("stores the layout and sends it to the targeted phones only", () => {
+      asConsole();
+      const ack = vi.fn();
+
+      harness.handlers.get(EVENTS.CONTROLLER_SET)!(
+        { playerIds: ["p1", "gone"], layout: fireLayout },
+        ack
+      );
+
+      expect(harness.io.to).toHaveBeenCalledWith("player:ABCD:p1");
+      expect(harness.io.to).not.toHaveBeenCalledWith("player:ABCD:p2");
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.CONTROLLER_LAYOUT, fireLayout);
+      expect(harness.controllers.get("ABCD", "p1")).toEqual(fireLayout);
+      expect(harness.controllers.get("ABCD", "p2")).toBeUndefined();
+      expect(ack).toHaveBeenCalledWith({ ok: true, playerIds: ["p1"] });
+    });
+
+    it("refuses a socket that is not the room's console", () => {
+      Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "p1" });
+      const ack = vi.fn();
+
+      harness.handlers.get(EVENTS.CONTROLLER_SET)!({ playerIds: ["p1"], layout: fireLayout }, ack);
+
+      expect(ack).toHaveBeenCalledWith({
+        ok: false,
+        error: "Only the console of a room can do this",
+      });
+      expect(harness.io.to).not.toHaveBeenCalled();
+    });
+
+    it("refuses bad player ids and invalid layouts, without an ack too", () => {
+      asConsole();
+      const ack = vi.fn();
+      harness.handlers.get(EVENTS.CONTROLLER_SET)!({ playerIds: "p1", layout: fireLayout }, ack);
+      harness.handlers.get(EVENTS.CONTROLLER_SET)!(
+        { playerIds: ["p1"], layout: { components: [{ type: "joystick" }] } },
+        ack
+      );
+      expect(ack).toHaveBeenNthCalledWith(1, {
+        ok: false,
+        error: "playerIds must be a list of player ids",
+      });
+      expect(ack.mock.calls[1]?.[0]).toMatchObject({ ok: false });
+      expect(ack.mock.calls[1]?.[0].error).toMatch(/^Invalid layout: components\[0\] \(joystick\)/);
+
+      expect(() => harness.handlers.get(EVENTS.CONTROLLER_SET)!(undefined)).not.toThrow();
       expect(harness.io.to).not.toHaveBeenCalled();
     });
   });
@@ -328,6 +429,7 @@ describe("registerHandlers", () => {
       harness.handlers.get("disconnect")!();
 
       expect(harness.manager.removePlayer).toHaveBeenCalledWith("ABCD", "player-1");
+      expect(harness.controllers.get("ABCD", "player-1")).toBeUndefined();
       expect(harness.manager.get).toHaveBeenCalledWith("ABCD");
       expect(harness.emit).toHaveBeenCalledWith(EVENTS.ROOM_STATE, room);
     });
