@@ -91,9 +91,9 @@
   }
 }
 
-/* Keyboard focus: offset Sun outline, always visible. */
+/* Keyboard focus: offset outline, always visible. Sun on dark backgrounds, Violet in .byoc-light. */
 .byoc :focus-visible {
-  outline: 3px solid var(--byoc-sun);
+  outline: 3px solid var(--byoc-focus, var(--byoc-sun));
   outline-offset: 3px;
 }
 
