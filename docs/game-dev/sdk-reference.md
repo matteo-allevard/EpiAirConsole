@@ -1,6 +1,6 @@
 # SDK reference
 
-> **Partial (Sprint 2).** This page documents what `@byoc/sdk` does today: connecting to the console and following the players (E7-02). Inputs, controller layouts, feedback, lifecycle and accessibility options follow the plan of [ADR 0005](../adr/0005-sdk-architecture.md) and are added here as they are built.
+> **Partial (Sprint 2).** This page documents what `@byoc/sdk` does today: connecting to the console, following the players (E7-02), giving each player a controller and receiving their inputs (E7-03). Feedback, lifecycle and accessibility options follow the plan of [ADR 0005](../adr/0005-sdk-architecture.md) and are added here as they are built.
 
 A game is a static web page run in a sandboxed iframe on the console. It imports `@byoc/sdk`, the only link between the game and the platform.
 
@@ -70,6 +70,68 @@ game.on("playerLeave", (player) => {
 
 When several changes arrive together, leaves come first, then reconnections, then joins.
 
+## Controller layouts
+
+Each phone shows a controller that your game describes in JSON, a *layout*. The platform draws it with its own accessible components; your game never draws on the phone.
+
+```ts
+game.setController("all", {
+  components: [
+    { type: "label", text: "Get ready!" },
+    { type: "button", id: "fire", label: "Fire", icon: "●" },
+    { type: "joystick", id: "move", label: "Move" },
+  ],
+});
+```
+
+| Target | Who gets the layout |
+| --- | --- |
+| `"all"` | Every player in the room now. Players who join later get nothing until you give them a layout: give one in your `playerJoin` handler |
+| `"p1"` | One player, by id |
+| `["p1", "p2"]` | Several players. Each one can have a different layout: a hand of cards, a secret role |
+
+A new layout replaces the previous one on those phones. A phone without a layout shows a waiting screen.
+
+`setController` throws a `TypeError` listing every problem when the layout breaks a rule below, so you see mistakes while you write the game.
+
+### Rules
+
+- At most 32 components.
+- Every component that sends something has an `id`, unique in the layout, and a `label`, read by screen readers.
+- `disabled: true` greys a component out; `hidden: true` removes it. The server refuses inputs on both: use them for turns, so a player cannot act out of turn.
+- Unknown fields are refused, so a typo never goes unnoticed.
+
+### Components
+
+| Type | Own fields | Sends |
+| --- | --- | --- |
+| `button` | `icon?` (a short symbol) | `{ pressed: true }` when pressed, `{ pressed: false }` when released |
+| `dpad` | | `{ direction: "up" \| "down" \| "left" \| "right" \| null }`, `null` when released |
+| `joystick` | | `{ x, y }`, each from -1 to 1, `y` is -1 at the top |
+| `choice` | `options` (2 to 12 strings) | `{ index }` in `options` |
+| `text` | `maxLength?` (1 to 200, default 200), `placeholder?` | `{ text }` |
+| `touch`, `draw` | | `{ points: [{ x, y }] }`, 1 to 64 points from 0 to 1, from the top left corner |
+| `motion` | | `{ alpha, beta, gamma }`, the phone's orientation in degrees (0 to 360, -180 to 180, -90 to 90) |
+| `label` | `text` | Nothing |
+| `list` | `items` (strings) | Nothing |
+| `image` | `src` (a file of your game), `alt` | Nothing |
+| `timer` | `seconds` | Nothing |
+
+List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label` and `button` today; the other components come with the controller components (E6). Until then, try them in the [preview page](#try-it-in-the-console).
+
+## Player inputs
+
+```ts
+game.on("input", ({ playerId, component, value }) => {
+  if (component === "fire" && "pressed" in value && value.pressed) shoot(playerId);
+  if (component === "move" && "x" in value) steer(playerId, value.x, value.y);
+});
+```
+
+Each input is one action of one player on one component of their layout. `component` is the component's `id`, and `value` has the shape of the table above.
+
+The server checks every input before it reaches your game: the player has a layout, the component is in it, it is neither disabled nor hidden, and the value matches its type. Anything else is refused and logged on the server, so your handler never needs to check the shape of `value`.
+
 ## Testing a game
 
 `connect()` takes any object that implements `Bridge`. In a unit test, give it a fake console:
@@ -95,15 +157,21 @@ deliver({
   payload: { players: [{ id: "p1", pseudo: "Alice", avatar: "🦊", isHost: true, connected: true }] },
 });
 // game.players now holds Alice, and your playerJoin handlers have run.
+
+deliver({ type: "input", payload: { playerId: "p1", component: "fire", value: { pressed: true } } });
+// Your input handlers have run.
 ```
+
+What your game sends, such as `setController`, goes to `bridge.send`: record it to check it.
 
 ## Try it in the console
 
-The `games/sdk-test` game shows the players and every event it receives. To run it without phones:
+The `games/sdk-test` game shows the players, gives each one a controller with every kind of component, and shows every event it receives. To run it without phones:
 
 1. `npm run dev`
 2. Open <http://localhost:5173/dev/game-host> (development only).
 3. Add players, disconnect, reconnect and remove them, and watch the game react.
+4. Under each player, use the controller the game gave them: press the buttons, or edit a value and send it. The page checks each input like the server does and shows why it refuses one, for example the disabled "Locked" button.
 
 Pick another game in the list of the page, or open it directly with `?game=<id>`. A game appears in the list once its `manifest.json` is valid: see the [manifest reference](manifest-reference.md). The controller simulator of the developer mode (E7-01) will replace this page.
 
@@ -116,5 +184,9 @@ The game and the console exchange `postMessage` messages in an envelope `{ byoc:
 | `hello` | game → console | `{ sdkVersion }` |
 | `welcome` | console → game | `{ players }`, the answer to `hello` |
 | `players` | console → game | `{ players }`, each time the list changes |
+| `setController` | game → console | `{ target: "all" \| ids, layout }` |
+| `input` | console → game | `{ playerId, component, value }` |
 
 The console only reads messages whose source is the game's iframe, and rejects and logs any message that breaks the contract, without stopping the game. The SDK turns each new list into the events above.
+
+A layout travels game → console → server → the targeted phones only (`controller:set`, then `controller:layout`). The server keeps each player's current layout. An input travels phone → server, which checks it against that layout, → console → game (`player:input`). The layout schema and the input checks are in `packages/protocol/controller.ts`, shared by the SDK, the console and the server.

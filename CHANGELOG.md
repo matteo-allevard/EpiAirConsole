@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - SDK reference for game developers (`docs/game-dev/sdk-reference.md`)
 - Game manifest (E7-04): schema and validator in `@byoc/protocol`, with fixed lists of components, sensors, requirements, iframe permissions and accessibility features; the console builds its game catalog from `games/*/manifest.json`, leaves out an invalid game and says why, and builds each game into `dist/games/<id>/`. Adding a game is adding its folder
 - Game manifest reference for game developers (`docs/game-dev/manifest-reference.md`)
+- Player inputs (E7-03): `game.setController()` gives a layout to every player, one or several, and `game.on("input")` receives each player's actions (buttons, D-pad, joystick, choices, text, touch, drawing, motion); the layout schema and the input checks in `@byoc/protocol`; the server keeps each player's layout, sends it to their phone only and refuses any input that does not match it; the preview page simulates each player's controller
 
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
@@ -61,5 +62,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - README features: one SDK, used by the game on the console, instead of a screen-side and a controller-side SDK (ADR 0005)
 - The console runs a game from its manifest: the iframe loads the `entry` page and only gets the sandbox permissions the manifest lists; the preview page (`/dev/game-host`) lists the games of the catalog and the folders left out
 - Render serves `/games/*` with `Access-Control-Allow-Origin: *` and redeploys the console when `games/`, `packages/sdk/` or `packages/ui/` change
+- Phones get their layout through `controller:layout` (or `null` for the waiting screen) instead of `game:started`, and send `player:input { component, value }` instead of `{ componentId, value }`; the demo game's layout also goes through the server's layout store, so its inputs are checked like a real game's
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main

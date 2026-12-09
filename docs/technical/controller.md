@@ -8,7 +8,11 @@
 
 ## Rendering a controller
 
-*To be written: format of a controller description, how components are rendered, switching controller during a game.*
+The game describes each phone's controller as a layout (see the [SDK reference](../game-dev/sdk-reference.md#controller-layouts)). The server sends a phone its layout with `controller:layout`, and `null` to go back to the waiting screen. A new layout replaces the previous one. The phone listens before it joins the room, because the server may send a layout as soon as the player is in.
+
+The phone sends each action with `player:input { component, value }`. The server checks it against the layout it sent to that phone before passing it on.
+
+Today the phone draws `label` and `button` (a tap sends a press then a release). The other components, holding a button and switching controller during a game come with E6.
 
 ## Sensors and vibration
 
