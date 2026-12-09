@@ -76,8 +76,9 @@ Each phone shows a controller that your game describes in JSON, a *layout*. The 
 
 ```ts
 game.setController("all", {
+  id: "fight",
   components: [
-    { type: "label", text: "Get ready!" },
+    { type: "label", id: "status", text: "Get ready!" },
     { type: "button", id: "fire", label: "Fire", icon: "●" },
     { type: "joystick", id: "move", label: "Move" },
   ],
@@ -96,8 +97,10 @@ A new layout replaces the previous one on those phones. A phone without a layout
 
 ### Rules
 
+- The layout has an `id`, a name of your choice such as `"preparation"`.
+- `orientation: "portrait"` or `"landscape"` is optional: the phone tries to lock it, or asks the player to turn the phone.
 - At most 32 components.
-- Every component that sends something has an `id`, unique in the layout, and a `label`, read by screen readers.
+- Every component has an `id`, unique in the layout. Every component that sends something also has a `label`, read by screen readers.
 - `disabled: true` greys a component out; `hidden: true` removes it. The server refuses inputs on both: use them for turns, so a player cannot act out of turn.
 - Unknown fields are refused, so a typo never goes unnoticed.
 
@@ -105,7 +108,7 @@ A new layout replaces the previous one on those phones. A phone without a layout
 
 | Type | Own fields | Sends |
 | --- | --- | --- |
-| `button` | `icon?` (a short symbol) | `{ pressed: true }` when pressed, `{ pressed: false }` when released |
+| `button` | `icon?` (a short symbol shown instead of the label), `size?` (`"normal"` or `"large"`, which fills the width: use it for the main action) | `{ pressed: true }` when pressed, `{ pressed: false }` when released |
 | `dpad` | | `{ direction: "up" \| "down" \| "left" \| "right" \| null }`, `null` when released |
 | `joystick` | | `{ x, y }`, each from -1 to 1, `y` is -1 at the top |
 | `choice` | `options` (2 to 12 strings) | `{ index }` in `options` |
@@ -117,7 +120,7 @@ A new layout replaces the previous one on those phones. A phone without a layout
 | `image` | `src` (a file of your game), `alt` | Nothing |
 | `timer` | `seconds` | Nothing |
 
-List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label` and `button` today; the other components come with the controller components (E6). Until then, try them in the [preview page](#try-it-in-the-console).
+List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label`, `button`, `dpad` and `joystick` today; the other components come with their own controller stories (E6). Until then, try them in the [preview page](#try-it-in-the-console).
 
 ## Player inputs
 

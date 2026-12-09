@@ -39,7 +39,7 @@ function showPlayers(game: Game): void {
 const layout: ControllerLayout = {
   id: "everything",
   components: [
-    { type: "label", text: "SDK test: every input is shown on the TV" },
+    { id: "title", type: "label", text: "SDK test: every input is shown on the TV" },
     { type: "button", id: "fire", label: "Fire", icon: "●" },
     { type: "button", id: "locked", label: "Locked", disabled: true },
     { type: "dpad", id: "pad", label: "Direction" },

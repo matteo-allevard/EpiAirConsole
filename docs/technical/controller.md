@@ -1,6 +1,6 @@
 # Controller
 
-> **Planned (Sprints 1 to 4).**
+> Rendering and mobile browser support: done (E5-02, E6-01, E6-02). Other sections: planned. To test without a phone, see the [developer mode](dev-mode.md).
 
 ## Joining a room
 
@@ -8,11 +8,35 @@
 
 ## Rendering a controller
 
-The game describes each phone's controller as a layout (see the [SDK reference](../game-dev/sdk-reference.md#controller-layouts)). The server sends a phone its layout with `controller:layout`, and `null` to go back to the waiting screen. A new layout replaces the previous one. The phone listens before it joins the room, because the server may send a layout as soon as the player is in.
+A game describes each phone's controller as a JSON **layout** ([ADR 0005](../adr/0005-sdk-architecture.md), §5). The types and validators live in `packages/protocol/controller.ts`; the React components that draw a layout live in `packages/ui/src/controller/`.
 
-The phone sends each action with `player:input { component, value }`. The server checks it against the layout it sent to that phone before passing it on.
+| Piece | Role |
+| --- | --- |
+| `ControllerView` | Draws a layout and calls `onInput(componentId, value)` for every input |
+| `ControllerButton` | Momentary button: `{ pressed: true }` on touch, `{ pressed: false }` on release |
+| `ControllerDpad` | Directional pad: `{ direction }` while held, `{ direction: null }` on release; the finger can slide between directions |
+| `ControllerJoystick` | Analog stick: `{ x, y }` in [-1, 1], y = -1 is up; at most 30 messages per second, only when the value changes; `{ x: 0, y: 0 }` sent at once on release |
+| `parseLayout` | Lists every problem of a layout sent by a game (missing id or label, duplicate id, unknown type or field, bad value) |
+| `checkInput` | Checks a value from a phone against the player's layout; disabled, hidden and display-only components accept nothing, and the reason of a refusal is returned |
 
-Today the phone draws `label` and `button` (a tap sends a press then a release). The other components, holding a button and switching controller during a game come with E6.
+Every control works with touch, a keyboard and a screen reader:
+
+- Buttons answer to Space and Enter; a screen reader activation sends a press and a release.
+- Each d-pad direction is a real button, labelled "Up", "Down", "Left", "Right"; arrow keys move the pad.
+- The joystick follows the arrow keys and describes itself to screen readers. Games should also offer a d-pad or buttons for players who cannot drag.
+- Touch targets are at least 44 × 44 px and sizes are in `rem`, so they grow with the phone's text size.
+
+To try every component on a phone without starting a game, run `npm run dev:host` and open `http://<your-ip>:5174/demo.html`. The page logs each input and shows the number of messages per second.
+
+### Getting a layout and sending inputs
+
+The game gives each player a layout with `setController` (see the [SDK reference](../game-dev/sdk-reference.md#controller-layouts)). The server keeps the layout of each player and sends it to that phone only, with `controller:layout`; `null` sends the phone back to the waiting screen. A new layout replaces the previous one. The phone listens before it joins the room, because the server may send a layout as soon as the player is in.
+
+The phone sends each action with `player:input { componentId, value, sentAt }`. The server checks it against the layout it sent to that phone, logs and drops it when it does not match, and passes it on to the console otherwise. `sentAt` only serves the latency of the [developer mode](dev-mode.md); the game receives `{ playerId, component, value }`.
+
+The phone draws `label`, `button`, `dpad` and `joystick` today (`CONTROLLER_COMPONENT_TYPES`). A layout may already use the other components of ADR 0005 §5: the server accepts them, but the phone does not show them until their own stories (E6).
+
+*Still to write: switching controller during a game (E6-05).*
 
 ## Sensors and vibration
 
@@ -22,7 +46,20 @@ Today the phone draws `label` and `button` (a tap sends a press then a release).
 
 Minimum targets: Safari on iOS and Chrome on Android.
 
-*To be written: full screen, keeping the screen awake, orientation lock, preventing zoom and accidental scrolling, known browser limitations.*
+`ControllerShell` (`packages/ui`) wraps the controller app so that it behaves like an app rather than a web page (E5-02):
+
+| Behaviour | How | Android Chrome | iPhone Safari |
+| --- | --- | --- | --- |
+| Screen stays on | Screen Wake Lock API, taken again when the page comes back to the foreground | Yes | Yes (iOS 16.4 and later) |
+| Full screen | `requestFullscreen` at the first tap | Yes | No API for pages: add the page to the home screen, the web app manifest opens it full screen |
+| Orientation | `screen.orientation.lock` when the layout sets `orientation`; a "turn your phone" screen when the phone is held the wrong way | Lock works in full screen | No lock: the "turn your phone" screen is shown |
+| No accidental zoom | `touch-action: manipulation` on the page (no double-tap zoom), `touch-action: none` on the controls | Yes | Yes |
+| No accidental scroll or refresh | `overscroll-behavior: none`; the controls handle their own touches | Yes | Yes |
+| No selection or long-press menu | `user-select: none`, `-webkit-touch-callout: none`, context menu blocked | Yes | Yes |
+
+**Zoom stays possible on purpose.** The viewport does not set `user-scalable=no`: blocking zoom would fail WCAG 1.4.4, and the subject requires the controller to work with the phone's zoom and text size. Only accidental zoom on the controls is prevented.
+
+Each feature is detected before use and never throws: when one is missing, the controller still works.
 
 ## Local HTTPS for testing on a phone
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   checkInput,
+  CONTROLLER_COMPONENTS,
+  CONTROLLER_COMPONENT_TYPES,
   MAX_LAYOUT_COMPONENTS,
   parseInputValue,
   parseLayout,
@@ -9,10 +11,11 @@ import {
 
 const layout: ControllerLayout = {
   id: "preparation",
+  orientation: "portrait",
   components: [
     { id: "mana", type: "label", text: "Mana: 5" },
     { id: "floor", type: "choice", label: "Floor", options: ["Floor 1", "Floor 2", "Floor 3"] },
-    { id: "tank", type: "button", label: "Place a Tank", icon: "▲" },
+    { id: "tank", type: "button", label: "Place a Tank", icon: "▲", size: "large" },
     { id: "ready", type: "button", label: "Ready", disabled: true },
     { id: "secret", type: "button", label: "Secret", hidden: true },
     { id: "move", type: "joystick", label: "Move" },
@@ -21,9 +24,9 @@ const layout: ControllerLayout = {
     { id: "zone", type: "touch", label: "Touch zone" },
     { id: "canvas", type: "draw", label: "Drawing" },
     { id: "tilt", type: "motion", label: "Tilt the phone" },
-    { type: "list", items: ["Alice", "Bob"] },
-    { type: "image", src: "images/map.png", alt: "Map of the dungeon" },
-    { type: "timer", seconds: 30 },
+    { id: "team", type: "list", items: ["Alice", "Bob"] },
+    { id: "map", type: "image", src: "images/map.png", alt: "Map of the dungeon" },
+    { id: "clock", type: "timer", seconds: 30 },
   ],
 };
 
@@ -33,23 +36,26 @@ function errorsOf(value: unknown): string[] {
 }
 
 function withComponent(component: Record<string, unknown>): unknown {
-  return { components: [component] };
+  return { id: "test", components: [component] };
 }
 
 describe("parseLayout", () => {
   it("accepts every component type", () => {
     expect(parseLayout(layout)).toEqual({ ok: true, layout });
-    expect(parseLayout({ components: [] })).toEqual({ ok: true, layout: { components: [] } });
+    const empty = { id: "empty", components: [] };
+    expect(parseLayout(empty)).toEqual({ ok: true, layout: empty });
   });
 
   it("refuses what is not a layout", () => {
     expect(errorsOf(null)).toEqual(["the layout must be an object"]);
-    expect(errorsOf({ components: "button" })).toEqual(["components must be a list"]);
-    expect(errorsOf({ components: [], name: "x" })).toEqual(['unknown field "name"']);
-    expect(errorsOf({ id: "", components: [] })).toHaveLength(1);
+    expect(errorsOf([])).toEqual(["the layout must be an object"]);
+    expect(errorsOf({ id: "x", components: "button" })).toEqual(["components must be a list"]);
+    expect(errorsOf({ id: "x", components: [], name: "x" })).toEqual(['unknown field "name"']);
     expect(
       errorsOf({
-        components: Array.from({ length: MAX_LAYOUT_COMPONENTS + 1 }, () => ({
+        id: "x",
+        components: Array.from({ length: MAX_LAYOUT_COMPONENTS + 1 }, (_, i) => ({
+          id: `t${i}`,
           type: "timer",
           seconds: 1,
         })),
@@ -57,11 +63,23 @@ describe("parseLayout", () => {
     ).toEqual([`components must have at most ${MAX_LAYOUT_COMPONENTS} items`]);
   });
 
+  it("needs a layout id and a known orientation", () => {
+    expect(errorsOf({ components: [] })).toEqual([
+      "id must be a non-empty string of at most 64 characters",
+    ]);
+    expect(errorsOf({ id: "", components: [] })).toHaveLength(1);
+    expect(errorsOf({ id: "x", orientation: "upside-down", components: [] })).toEqual([
+      'orientation must be "portrait" or "landscape"',
+    ]);
+  });
+
   it("names the component of each problem", () => {
     expect(errorsOf(withComponent({ type: "laser" }))[0]).toMatch(
       /^components\[0\] \(laser\): unknown type "laser", expected one of button, /
     );
-    expect(errorsOf({ components: ["button"] })).toEqual(["components[0]: is not an object"]);
+    expect(errorsOf({ id: "x", components: ["button"] })).toEqual([
+      "components[0]: is not an object",
+    ]);
   });
 
   it("needs an id and a label on every interactive component", () => {
@@ -74,9 +92,16 @@ describe("parseLayout", () => {
     ]);
   });
 
+  it("needs an id on display components too", () => {
+    expect(errorsOf(withComponent({ type: "label", text: "Score" }))).toEqual([
+      "components[0] (label): id must be a non-empty string of at most 64 characters",
+    ]);
+  });
+
   it("refuses the same id twice, even on a display component", () => {
     expect(
       errorsOf({
+        id: "x",
         components: [
           { type: "label", id: "a", text: "A" },
           { type: "button", id: "a", label: "A" },
@@ -95,8 +120,8 @@ describe("parseLayout", () => {
     expect(
       errorsOf(withComponent({ type: "button", id: "b", label: "B", disabled: "yes" }))
     ).toEqual(['components[0] (button "b"): disabled must be true or false']);
-    expect(errorsOf(withComponent({ type: "timer", seconds: 3, hidden: 1 }))).toEqual([
-      "components[0] (timer): hidden must be true or false",
+    expect(errorsOf(withComponent({ type: "timer", id: "t", seconds: 3, hidden: 1 }))).toEqual([
+      'components[0] (timer "t"): hidden must be true or false',
     ]);
   });
 
@@ -105,6 +130,7 @@ describe("parseLayout", () => {
       { type: "button", id: "b", label: "B", icon: "a very long icon" },
       "icon must be a short string",
     ],
+    [{ type: "button", id: "b", label: "B", size: "huge" }, 'size must be "normal" or "large"'],
     [
       { type: "choice", id: "c", label: "C", options: ["only one"] },
       "options must be a list of 2 to 12 non-empty strings",
@@ -114,11 +140,17 @@ describe("parseLayout", () => {
       "maxLength must be a whole number from 1 to 200",
     ],
     [{ type: "text", id: "t", label: "T", placeholder: 3 }, "placeholder must be a string"],
-    [{ type: "label", text: 3 }, "text must be a string"],
-    [{ type: "list", items: [1] }, "items must be a list of strings"],
-    [{ type: "image", src: "", alt: "x" }, "src must be a non-empty string"],
-    [{ type: "image", src: "a.png", alt: "" }, "alt must describe the image for screen readers"],
-    [{ type: "timer", seconds: -1 }, "seconds must be a whole number of seconds, 0 or more"],
+    [{ type: "label", id: "l", text: 3 }, "text must be a string"],
+    [{ type: "list", id: "l", items: [1] }, "items must be a list of strings"],
+    [{ type: "image", id: "i", src: "", alt: "x" }, "src must be a non-empty string"],
+    [
+      { type: "image", id: "i", src: "a.png", alt: "" },
+      "alt must describe the image for screen readers",
+    ],
+    [
+      { type: "timer", id: "t", seconds: -1 },
+      "seconds must be a whole number of seconds, 0 or more",
+    ],
   ])("checks the fields of each type: %j", (component, error) => {
     const errors = errorsOf(withComponent(component));
     expect(errors).toHaveLength(1);
@@ -218,5 +250,13 @@ describe("checkInput", () => {
       error: '"secret" is hidden',
     });
     expect(checkInput(layout, "move", { pressed: true }).ok).toBe(false);
+  });
+});
+
+describe("CONTROLLER_COMPONENT_TYPES", () => {
+  it("only contains components of the layout schema", () => {
+    for (const type of CONTROLLER_COMPONENT_TYPES) {
+      expect(CONTROLLER_COMPONENTS).toContain(type);
+    }
   });
 });

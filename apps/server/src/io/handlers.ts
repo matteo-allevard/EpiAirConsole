@@ -5,14 +5,14 @@ import {
   EVENTS,
   checkInput,
   parseLayout,
+  type ConsoleSubscribeResponse,
   type ControllerLayout,
   type ControllerSetPayload,
   type ControllerSetResponse,
+  type PlayerInputEvent,
+  type PlayerInputPayload,
   type PlayerJoinPayload,
   type PlayerJoinResponse,
-  type ConsoleSubscribeResponse,
-  type PlayerInput,
-  type PlayerInputPayload,
 } from "@byoc/protocol";
 
 interface SocketData {
@@ -24,6 +24,37 @@ interface SocketData {
 const consoleRoom = (code: string) => `console:${code}`;
 /** Each phone joins its own channel, so that a layout only reaches the players it is for. */
 const playerChannel = (code: string, playerId: string) => `player:${code}:${playerId}`;
+
+export type AcceptedInput = { ok: true; event: PlayerInputEvent } | { ok: false; error: string };
+
+/**
+ * Checks an input against the layout the player currently has (ADR 0005, §1): the component
+ * must exist, be enabled and visible, and the value must match its type. Returns the event to
+ * forward to the console with known fields only, or the reason of the refusal.
+ */
+export function acceptInput(
+  layout: ControllerLayout | undefined,
+  playerId: string,
+  payload: unknown
+): AcceptedInput {
+  if (typeof payload !== "object" || payload === null) {
+    return { ok: false, error: "the input must be an object" };
+  }
+  const { componentId, value, sentAt } = payload as Partial<
+    Record<keyof PlayerInputPayload, unknown>
+  >;
+  const result = checkInput(layout, componentId, value);
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    event: {
+      playerId,
+      componentId: componentId as string,
+      value: result.value,
+      ...(typeof sentAt === "number" && Number.isFinite(sentAt) ? { sentAt } : {}),
+    },
+  };
+}
 
 export function registerHandlers(
   io: Server,
@@ -44,6 +75,12 @@ export function registerHandlers(
     socket.on(
       EVENTS.PLAYER_JOIN,
       (payload: PlayerJoinPayload, ack: (r: PlayerJoinResponse) => void) => {
+        // One player per connection: a second join on the same socket (a client that lost track
+        // of its state) must not create a duplicate player.
+        if (data.role === "player" && data.code && data.playerId) {
+          ack({ ok: false, error: "This device has already joined the room" });
+          return;
+        }
         try {
           const { player, isHost } = manager.addPlayer(
             payload.code,
@@ -88,18 +125,13 @@ export function registerHandlers(
 
     socket.on(
       EVENTS.GAME_START,
-      ({
-        code,
-        name,
-        layout,
-      }: {
-        code: string;
-        name: string;
-        layout: { components: unknown[] };
-      }) => {
+      ({ code, name, layout }: { code: string; name: string; layout: unknown }) => {
+        const parsed = parseLayout(layout);
+        if (!parsed.ok) {
+          console.warn(`[server] game "${name}" rejected: invalid layout`, parsed.errors);
+          return;
+        }
         try {
-          const parsed = parseLayout(layout);
-          if (!parsed.ok) throw new Error(parsed.errors.join("; "));
           const room = manager.startGame(code, name, parsed.layout);
           io.to(consoleRoom(room.code)).emit(EVENTS.ROOM_STATE, room);
           io.to(consoleRoom(room.code)).emit(EVENTS.GAME_STARTED, room.game);
@@ -152,22 +184,21 @@ export function registerHandlers(
     );
 
     // Each input is checked against the player's current layout before it reaches the game.
-    socket.on(EVENTS.PLAYER_INPUT, (payload: PlayerInputPayload) => {
+    socket.on(EVENTS.PLAYER_INPUT, (payload: unknown) => {
       if (data.role !== "player" || !data.code || !data.playerId) return;
-      const { component, value } = payload ?? {};
-      const result = checkInput(controllers.get(data.code, data.playerId), component, value);
+      const result = acceptInput(controllers.get(data.code, data.playerId), data.playerId, payload);
       if (!result.ok) {
         console.warn(
           `[server] Rejected an input of player ${data.playerId} in room ${data.code}: ${result.error}`
         );
         return;
       }
-      const input: PlayerInput = {
-        playerId: data.playerId,
-        component: component as string,
-        value: result.value,
-      };
-      io.to(consoleRoom(data.code)).emit(EVENTS.PLAYER_INPUT, input);
+      io.to(consoleRoom(data.code)).emit(EVENTS.PLAYER_INPUT, result.event);
+    });
+
+    // Developer mode: echo the value so the caller can measure the round trip.
+    socket.on(EVENTS.PING, (sentAt: unknown, ack: unknown) => {
+      if (typeof ack === "function") ack(sentAt);
     });
 
     socket.on("disconnect", () => {

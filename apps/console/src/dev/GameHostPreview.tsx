@@ -3,7 +3,7 @@ import {
   checkInput,
   type ControllerLayout,
   type GamePlayer,
-  type PlayerInput,
+  type PlayerInputEvent,
 } from "@byoc/protocol";
 import { games, rejected } from "virtual:byoc-games";
 import { GameFrame } from "../game-host/GameFrame";
@@ -33,9 +33,9 @@ export default function GameHostPreview() {
   // What the server would keep: the layout each phone shows, then the reason of the last refusal.
   const [layouts, setLayouts] = useState<Record<string, ControllerLayout>>({});
   const [refusals, setRefusals] = useState<Record<string, string | undefined>>({});
-  const inputListeners = useRef(new Set<(input: PlayerInput) => void>());
+  const inputListeners = useRef(new Set<(input: PlayerInputEvent) => void>());
 
-  const subscribeToInputs = useCallback((listener: (input: PlayerInput) => void) => {
+  const subscribeToInputs = useCallback((listener: (input: PlayerInputEvent) => void) => {
     inputListeners.current.add(listener);
     return () => {
       inputListeners.current.delete(listener);
@@ -43,12 +43,12 @@ export default function GameHostPreview() {
   }, []);
 
   /** Checks the input like the server does, then passes it to the game. */
-  function sendInput(playerId: string, component: string, value: unknown) {
-    const result = checkInput(layouts[playerId], component, value);
+  function sendInput(playerId: string, componentId: string, value: unknown) {
+    const result = checkInput(layouts[playerId], componentId, value);
     setRefusals((current) => ({ ...current, [playerId]: result.ok ? undefined : result.error }));
     if (!result.ok) return;
     for (const listener of inputListeners.current) {
-      listener({ playerId, component, value: result.value });
+      listener({ playerId, componentId, value: result.value });
     }
   }
 

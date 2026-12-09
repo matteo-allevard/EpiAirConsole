@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
-import { JoinRoom } from "./pages/JoinRoom";
+import { JoinRoom, type JoinedPlayer } from "./pages/JoinRoom";
+import { Waiting } from "./pages/Waiting";
 import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
+import { simulatedPlayer } from "./simulated";
 import { EVENTS, type ControllerLayout } from "@byoc/protocol";
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
   const code = (params.get("room") ?? "").toUpperCase();
-  const [joined, setJoined] = useState(false);
-  const [gameLayout, setGameLayout] = useState<ControllerLayout | null>(null);
+  const simulated = simulatedPlayer(params);
+  // Kept here, not in JoinRoom: the player stays in the room when a game starts and stops.
+  const [player, setPlayer] = useState<JoinedPlayer | null>(null);
+  // The layout the game gave this player, or null: the waiting screen (ADR 0005 §5).
+  const [layout, setLayout] = useState<ControllerLayout | null>(null);
 
   // Listen before joining: the server may send a layout as soon as the player is in the room.
   useEffect(() => {
     const s = connectPlayer();
-    const onLayout = (layout: ControllerLayout | null) => setGameLayout(layout);
+    const onLayout = (next: ControllerLayout | null) => setLayout(next);
     s.on(EVENTS.CONTROLLER_LAYOUT, onLayout);
     return () => {
       s.off(EVENTS.CONTROLLER_LAYOUT, onLayout);
@@ -31,9 +36,13 @@ export function App() {
     );
   }
 
-  if (joined && gameLayout) {
-    return <GameLayout layout={gameLayout} />;
+  if (player && layout) {
+    return <GameLayout layout={layout} />;
   }
 
-  return <JoinRoom code={code} onJoined={() => setJoined(true)} />;
+  if (player) {
+    return <Waiting player={player} />;
+  }
+
+  return <JoinRoom code={code} onJoined={setPlayer} autoJoin={simulated ?? undefined} />;
 }

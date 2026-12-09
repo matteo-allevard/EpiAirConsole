@@ -107,7 +107,7 @@ describe("parseConsoleMessage", () => {
 });
 
 describe("setController and input messages", () => {
-  const layout = { components: [{ type: "button", id: "fire", label: "Fire" }] };
+  const layout = { id: "main", components: [{ type: "button", id: "fire", label: "Fire" }] };
 
   it("accepts a layout for every player or for some of them", () => {
     for (const target of ["all", ["p1", "p2"], []]) {
@@ -131,7 +131,10 @@ describe("setController and input messages", () => {
     const result = parseGameMessage({
       byoc: 1,
       type: "setController",
-      payload: { target: "all", layout: { components: [{ type: "button", id: "fire" }] } },
+      payload: {
+        target: "all",
+        layout: { id: "main", components: [{ type: "button", id: "fire" }] },
+      },
     });
     expect(result).toEqual({
       ok: false,

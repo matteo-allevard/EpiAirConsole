@@ -145,7 +145,10 @@ describe("player events", () => {
 });
 
 describe("game.setController", () => {
-  const layout = { components: [{ type: "button" as const, id: "fire", label: "Fire" }] };
+  const layout = {
+    id: "main",
+    components: [{ type: "button" as const, id: "fire", label: "Fire" }],
+  };
 
   it("sends the layout for every player, one player or several", async () => {
     const { consoleSide, game } = await connected([alice, bob]);
@@ -161,7 +164,10 @@ describe("game.setController", () => {
 
   it("throws with every problem of an invalid layout, and sends nothing", async () => {
     const { consoleSide, game } = await connected();
-    const invalid = { components: [{ type: "button", id: "fire" }, { type: "laser" }] };
+    const invalid = {
+      id: "main",
+      components: [{ type: "button", id: "fire" }, { type: "laser" }],
+    };
     expect(() => game.setController("all", invalid as never)).toThrow(
       /^setController: invalid layout\n- components\[0\] \(button "fire"\): label must be .*\n- components\[1\] \(laser\): unknown type/
     );

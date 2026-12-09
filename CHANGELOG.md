@@ -16,6 +16,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Controller components in `@byoc/ui`: button, d-pad and joystick, usable with touch, keyboard and screen readers; the joystick sends at most 30 messages per second, only when it moves (E6-01, E6-02)
+- Controller layout types and validators in `@byoc/protocol`; the server rejects a game with an invalid layout and any input that does not match the current layout
+- The controller behaves like an app: screen kept on, full screen at the first tap, orientation lock or "turn your phone" screen, no accidental zoom, scroll or text selection, web app manifest (E5-02)
+- Developer mode on the console (local, or `?dev` online): simulated controllers in the browser, message log, latency from press to console and to the server against the 100 ms target (E7-01)
+- Controller demo page (`/demo.html`, development only) to try every component on a real phone
 - Online URLs of the console, the controller and the server in the README and the deployment documentation
 - Continuous deployment on Render: `render.yaml` Blueprint for the server, console and controller, deployed after the CI passes on `main`
 - Production build of the server (esbuild bundle) and `npm start`
@@ -28,7 +33,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Game manifest (E7-04): schema and validator in `@byoc/protocol`, with fixed lists of components, sensors, requirements, iframe permissions and accessibility features; the console builds its game catalog from `games/*/manifest.json`, leaves out an invalid game and says why, and builds each game into `dist/games/<id>/`. Adding a game is adding its folder
 - Game manifest reference for game developers (`docs/game-dev/manifest-reference.md`)
 - Player inputs (E7-03): `game.setController()` gives a layout to every player, one or several, and `game.on("input")` receives each player's actions (buttons, D-pad, joystick, choices, text, touch, drawing, motion); the layout schema and the input checks in `@byoc/protocol`; the server keeps each player's layout, sends it to their phone only and refuses any input that does not match it; the preview page simulates each player's controller
-
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
 - HTTP test for room creation (`POST /api/rooms`)
@@ -62,6 +66,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - README features: one SDK, used by the game on the console, instead of a screen-side and a controller-side SDK (ADR 0005)
 - The console runs a game from its manifest: the iframe loads the `entry` page and only gets the sandbox permissions the manifest lists; the preview page (`/dev/game-host`) lists the games of the catalog and the folders left out
 - Render serves `/games/*` with `Access-Control-Allow-Origin: *` and redeploys the console when `games/`, `packages/sdk/` or `packages/ui/` change
-- Phones get their layout through `controller:layout` (or `null` for the waiting screen) instead of `game:started`, and send `player:input { component, value }` instead of `{ componentId, value }`; the demo game's layout also goes through the server's layout store, so its inputs are checked like a real game's
+- Phones get their own layout through `controller:layout` (or `null` for the waiting screen) instead of the game's single layout in `game:started`; the demo game's layout also goes through the server's layout store, so its inputs are checked like a real game's
+- Layouts may use every component of ADR 0005 §5 (`choice`, `text`, `touch`, `draw`, `motion`, `list`, `image`, `timer` too); the phone draws `label`, `button`, `dpad` and `joystick` for now
+
+### Fixed
+
+- A phone on the local network can now join a room in development: the console and controller dev servers forward `/api` and `/socket.io` to the real-time server, instead of the phone trying to reach its own `localhost`. Joining shows an error after 8 seconds instead of waiting forever when the server cannot be reached
+- A phone stays in the room when a game stops: it shows the waiting screen instead of the join form (which made it join a second time)
+- Simulated controllers are numbered 1, 2, 3… and reuse the number of a removed one, instead of jumping by two
+- Players already in the room now receive the game's controller when the game starts, not only players who join afterwards
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main

@@ -103,7 +103,10 @@ describe("GameHost", () => {
   });
 
   describe("controllers and inputs", () => {
-    const layout = { components: [{ type: "button" as const, id: "fire", label: "Fire" }] };
+    const layout = {
+      id: "main",
+      components: [{ type: "button" as const, id: "fire", label: "Fire" }],
+    };
     const setController = (target: unknown) =>
       toEnvelope({ type: "setController", payload: { target, layout } } as never);
 
@@ -134,7 +137,7 @@ describe("GameHost", () => {
       fromGame({
         byoc: 1,
         type: "setController",
-        payload: { target: "all", layout: { components: [{ type: "button" }] } },
+        payload: { target: "all", layout: { id: "main", components: [{ type: "button" }] } },
       });
       expect(options.onSetController).not.toHaveBeenCalled();
       expect(options.onInvalidMessage).toHaveBeenCalledWith(

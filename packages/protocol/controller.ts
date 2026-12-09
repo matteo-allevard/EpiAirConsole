@@ -33,8 +33,27 @@ export type ControllerComponent = (typeof CONTROLLER_COMPONENTS)[number];
 export type InteractiveComponent = (typeof INTERACTIVE_COMPONENTS)[number];
 export type DisplayComponent = Exclude<ControllerComponent, InteractiveComponent>;
 
+/**
+ * Components the phone draws today (`ControllerView` of `@byoc/ui`). The others are valid in a
+ * layout, but the phone does not show them yet; they arrive with their own E6 stories.
+ */
+export const CONTROLLER_COMPONENT_TYPES = ["label", "button", "dpad", "joystick"] as const;
+export type ControllerComponentType = (typeof CONTROLLER_COMPONENT_TYPES)[number];
+
 export const DIRECTIONS = ["up", "down", "left", "right"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
+
+export const ORIENTATIONS = ["portrait", "landscape"] as const;
+export type LayoutOrientation = (typeof ORIENTATIONS)[number];
+
+export const BUTTON_SIZES = ["normal", "large"] as const;
+export type ButtonSize = (typeof BUTTON_SIZES)[number];
+
+/** Analog controls (joystick, touch, sensors) send at most this many messages per second. */
+export const MAX_ANALOG_RATE_HZ = 30;
+
+/** Minimum size of a touch target on the phone, in CSS pixels (WCAG 2.2, subject). */
+export const MIN_TOUCH_TARGET_PX = 44;
 
 /** A layout has at most this many components. */
 export const MAX_LAYOUT_COMPONENTS = 32;
@@ -47,6 +66,8 @@ export const MAX_CHOICE_OPTIONS = 12;
 const MAX_ID_LENGTH = 64;
 
 interface ComponentBase {
+  /** Unique in the layout. Inputs name the component by this id. */
+  id: string;
   /** Greyed out: shown, but the server refuses its inputs. */
   disabled?: boolean;
   /** Not shown, and the server refuses its inputs. */
@@ -54,21 +75,16 @@ interface ComponentBase {
 }
 
 interface InteractiveBase extends ComponentBase {
-  /** Unique in the layout. Inputs name the component by this id. */
-  id: string;
   /** Read by screen readers, and shown when the component has no visible text. */
   label: string;
 }
 
-interface DisplayBase extends ComponentBase {
-  /** Optional for display components; unique in the layout when given. */
-  id?: string;
-}
-
 export interface ButtonComponent extends InteractiveBase {
   type: "button";
-  /** A short symbol shown on the button, such as "▲". */
+  /** A short symbol shown on the button instead of the label, such as "▲". */
   icon?: string;
+  /** "large" fills the available width; use it for the main action. */
+  size?: ButtonSize;
 }
 export interface DpadComponent extends InteractiveBase {
   type: "dpad";
@@ -95,22 +111,22 @@ export interface DrawComponent extends InteractiveBase {
 export interface MotionComponent extends InteractiveBase {
   type: "motion";
 }
-export interface LabelComponent extends DisplayBase {
+export interface LabelComponent extends ComponentBase {
   type: "label";
   text: string;
 }
-export interface ListComponent extends DisplayBase {
+export interface ListComponent extends ComponentBase {
   type: "list";
   items: string[];
 }
-export interface ImageComponent extends DisplayBase {
+export interface ImageComponent extends ComponentBase {
   type: "image";
   /** Relative to the game's folder, like the manifest's paths. */
   src: string;
   /** Read by screen readers. */
   alt: string;
 }
-export interface TimerComponent extends DisplayBase {
+export interface TimerComponent extends ComponentBase {
   type: "timer";
   /** Seconds left when the layout is shown. */
   seconds: number;
@@ -132,8 +148,10 @@ export type LayoutComponent =
 
 /** What one phone shows. The game sends it with `setController`. */
 export interface ControllerLayout {
-  /** Optional name of the layout, for the game's own use. */
-  id?: string;
+  /** Name of the layout, such as "preparation". */
+  id: string;
+  /** Orientation the layout is designed for. The phone tries to lock it, or asks to rotate. */
+  orientation?: LayoutOrientation;
   components: LayoutComponent[];
 }
 
@@ -161,6 +179,11 @@ export interface InputValues {
 }
 
 export type InputValue = InputValues[InteractiveComponent];
+/** Same as `InputValue`: the name the phone and `@byoc/ui` use. */
+export type ControllerInputValue = InputValue;
+export type ButtonValue = InputValues["button"];
+export type DpadValue = InputValues["dpad"];
+export type JoystickValue = InputValues["joystick"];
 
 /** One action of one player, as the game receives it. */
 export interface PlayerInput {
@@ -207,9 +230,14 @@ const COMPONENT_RULES: Record<
   { fields: string[]; check?: (component: Record<string, unknown>) => string | null }
 > = {
   button: {
-    fields: [...INTERACTIVE_FIELDS, "icon"],
-    check: (c) =>
-      c.icon === undefined || isNonEmptyString(c.icon, 8) ? null : "icon must be a short string",
+    fields: [...INTERACTIVE_FIELDS, "icon", "size"],
+    check: (c) => {
+      if (c.icon !== undefined && !isNonEmptyString(c.icon, 8))
+        return "icon must be a short string";
+      return c.size === undefined || BUTTON_SIZES.includes(c.size as ButtonSize)
+        ? null
+        : `size must be ${BUTTON_SIZES.map((size) => `"${size}"`).join(" or ")}`;
+    },
   },
   dpad: { fields: INTERACTIVE_FIELDS },
   joystick: { fields: INTERACTIVE_FIELDS },
@@ -280,15 +308,14 @@ function checkComponent(component: unknown, ids: Set<string>): string[] {
     if (!rules.fields.includes(field)) errors.push(`unknown field "${field}" for a ${type}`);
   }
 
+  // Every component has an id, so that a later update can name it (a label's text, for example).
   const { id } = component;
-  if (isInteractive(type as ControllerComponent) || id !== undefined) {
-    if (!isNonEmptyString(id, MAX_ID_LENGTH)) {
-      errors.push(`id must be a non-empty string of at most ${MAX_ID_LENGTH} characters`);
-    } else if (ids.has(id)) {
-      errors.push(`id "${id}" is used twice`);
-    } else {
-      ids.add(id);
-    }
+  if (!isNonEmptyString(id, MAX_ID_LENGTH)) {
+    errors.push(`id must be a non-empty string of at most ${MAX_ID_LENGTH} characters`);
+  } else if (ids.has(id)) {
+    errors.push(`id "${id}" is used twice`);
+  } else {
+    ids.add(id);
   }
   if (isInteractive(type as ControllerComponent) && !isNonEmptyString(component.label)) {
     errors.push("label must be a non-empty string, read by screen readers");
@@ -313,10 +340,18 @@ export function parseLayout(value: unknown): LayoutResult {
   const errors: string[] = [];
 
   for (const field of Object.keys(value)) {
-    if (field !== "id" && field !== "components") errors.push(`unknown field "${field}"`);
+    if (!["id", "orientation", "components"].includes(field)) {
+      errors.push(`unknown field "${field}"`);
+    }
   }
-  if (value.id !== undefined && !isNonEmptyString(value.id, MAX_ID_LENGTH)) {
+  if (!isNonEmptyString(value.id, MAX_ID_LENGTH)) {
     errors.push(`id must be a non-empty string of at most ${MAX_ID_LENGTH} characters`);
+  }
+  if (
+    value.orientation !== undefined &&
+    !ORIENTATIONS.includes(value.orientation as LayoutOrientation)
+  ) {
+    errors.push(`orientation must be ${ORIENTATIONS.map((o) => `"${o}"`).join(" or ")}`);
   }
 
   const { components } = value;

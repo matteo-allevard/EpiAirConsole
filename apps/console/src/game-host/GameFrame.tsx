@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { ControllerLayout, GameManifest, GamePlayer, PlayerInput } from "@byoc/protocol";
+import type { ControllerLayout, GameManifest, GamePlayer, PlayerInputEvent } from "@byoc/protocol";
 import { entryUrlOf, sandboxOf } from "./catalog";
 import { GameHost } from "./GameHost";
 
@@ -10,8 +10,11 @@ interface GameFrameProps {
   onReady?: (info: { sdkVersion: string }) => void;
   /** The game gives a layout to some players: send it to the server. */
   onSetController?: (request: { playerIds: string[]; layout: ControllerLayout }) => void;
-  /** Where the players' inputs come from, such as the server. Returns a function that stops it. */
-  subscribeToInputs?: (listener: (input: PlayerInput) => void) => () => void;
+  /**
+   * Where the players' inputs come from, such as `onPlayerInput` of `api/socket.ts`.
+   * Returns a function that stops it.
+   */
+  subscribeToInputs?: (listener: (input: PlayerInputEvent) => void) => () => void;
 }
 
 /** Runs a game in a sandboxed iframe and keeps it informed of the players (ADR 0002, ADR 0005). */
@@ -56,7 +59,11 @@ export function GameFrame({
   }, [players]);
 
   useEffect(
-    () => subscribeToInputs?.((input) => hostRef.current?.sendInput(input)),
+    () =>
+      // The game names the component `component` (ADR 0005 §6); the latency stamp stays here.
+      subscribeToInputs?.(({ playerId, componentId, value }) =>
+        hostRef.current?.sendInput({ playerId, component: componentId, value })
+      ),
     [subscribeToInputs]
   );
 

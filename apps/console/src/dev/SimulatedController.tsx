@@ -24,7 +24,7 @@ const EXAMPLES: Record<InteractiveComponent, unknown> = {
 interface SimulatedControllerProps {
   playerName: string;
   layout: ControllerLayout | undefined;
-  onInput: (component: string, value: unknown) => void;
+  onInput: (componentId: string, value: unknown) => void;
 }
 
 export function SimulatedController({ playerName, layout, onInput }: SimulatedControllerProps) {
@@ -33,8 +33,8 @@ export function SimulatedController({ playerName, layout, onInput }: SimulatedCo
   }
   return (
     <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 8, fontSize: 14 }}>
-      {layout.components.map((component, index) => (
-        <li key={component.id ?? index}>
+      {layout.components.map((component) => (
+        <li key={component.id}>
           <ComponentControl component={component} playerName={playerName} onInput={onInput} />
         </li>
       ))}
@@ -49,7 +49,7 @@ function ComponentControl({
 }: {
   component: LayoutComponent;
   playerName: string;
-  onInput: (component: string, value: unknown) => void;
+  onInput: (componentId: string, value: unknown) => void;
 }) {
   const [json, setJson] = useState(() =>
     component.type in EXAMPLES

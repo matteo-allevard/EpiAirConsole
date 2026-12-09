@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { ControllerLayout } from "@byoc/protocol";
 import { ControllerStore } from "./controllers";
 
-const fire: ControllerLayout = { components: [{ type: "button", id: "fire", label: "Fire" }] };
-const wait: ControllerLayout = { components: [{ type: "label", text: "Wait" }] };
+const fire: ControllerLayout = {
+  id: "fire",
+  components: [{ type: "button", id: "fire", label: "Fire" }],
+};
+const wait: ControllerLayout = {
+  id: "wait",
+  components: [{ type: "label", id: "wait", text: "Wait" }],
+};
 
 describe("ControllerStore", () => {
   it("keeps the last layout of each player, per room", () => {
