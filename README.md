@@ -245,6 +245,7 @@ We use AI tools and declare them here, as our AI usage policy requires. Each tea
 | DeepSeek — co-creation | Co-designing the Aetherhold game concept: asymmetric roles (Attacker/Defender), phase structure, combat resolution rules, controller switching per phase, reconnection behaviour, accessibility features | `docs/game-dev/aetherhold.md` |
 | Claude (Anthropic) and DeepSeek — co-creation | Drafting ADR 0005 (SDK architecture and game contract): options, runtime model, manifest and controller layout schemas, public API; aligning the architecture documentation with it | `docs/adr/0005-sdk-architecture.md`, `docs/architecture/`, `docs/technical/architecture.md`, `docs/game-dev/README.md` |
 | Claude (Anthropic) | Screen SDK (E7-02): game messages and their validators, `@byoc/sdk` (connection, players, join, leave and reconnect events), console game host, development preview page, test game, their tests and the SDK reference | `packages/protocol/`, `packages/sdk/`, `apps/console/src/game-host/`, `apps/console/src/dev/`, `games/sdk-test/`, `docs/game-dev/sdk-reference.md` |
+| Claude (Anthropic) | Game manifest (E7-04): manifest schema and validator, console game catalog, Vite plugin that serves and builds the games, their tests and the manifest reference | `packages/protocol/manifest.ts`, `apps/console/src/game-host/catalog.ts`, `apps/console/vite-plugins/`, `docs/game-dev/manifest-reference.md` |
 | *to be completed* | | |
 
 Update this table in the same pull request as the work it describes.

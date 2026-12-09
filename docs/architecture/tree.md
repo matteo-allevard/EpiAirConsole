@@ -11,12 +11,14 @@ BYOC/
 ├── apps/ # Deployable applications
 │ ├── console/ # Main screen (TV / browser)
 │ │ ├── src/
-│ │ │ ├── game-host/ # Runs a game in its iframe and talks to it (postMessage)
+│ │ │ ├── game-host/ # Game catalog, runs a game in its iframe and talks to it (postMessage)
 │ │ │ └── dev/ # Development-only pages, left out of the production build
 │ │ ├── public/
 │ │ ├── package.json
 │ │ ├── tsconfig.json
-│ │ ├── vite.config.ts # Also serves games/ in development
+│ │ ├── vite-plugins/
+│ │ │ └── games.ts # Reads games/*/manifest.json, serves the games in development, builds them
+│ │ ├── vite.config.ts
 │ │ └── vitest.config.ts
 │ ├── controller/ # Smartphone controller
 │ │ ├── src/
@@ -37,6 +39,7 @@ BYOC/
 │ │ ├── index.ts # Entry point: re-exports every file
 │ │ ├── rooms.ts # Rooms and players
 │ │ ├── game.ts # Messages between the console and a game
+│ │ ├── manifest.ts # Game manifest schema and validator
 │ │ ├── package.json
 │ │ └── tsconfig.json
 │ ├── sdk/ # Public game SDK, used by games in their iframe
@@ -85,7 +88,7 @@ BYOC/
 
 | Need | Location |
 | --- | --- |
-| Add a new game | `games/<id>/` with `manifest.json` + `index.html` |
+| Add a new game | `games/<id>/` with `manifest.json` + `index.html` (see `docs/game-dev/manifest-reference.md`) |
 | Change the protocol | `packages/protocol/` |
 | Add a shared component | `packages/ui/src/` |
 | Touch the game-developer API | `packages/sdk/src/` (and `docs/game-dev/sdk-reference.md`) |

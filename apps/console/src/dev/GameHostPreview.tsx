@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { GamePlayer } from "@byoc/protocol";
+import { games, rejected } from "virtual:byoc-games";
 import { GameFrame } from "../game-host/GameFrame";
 
 // Development only: runs a game with fake players, before the lobby can start one (E4-02).
@@ -8,7 +9,7 @@ import { GameFrame } from "../game-host/GameFrame";
 const MAX_PLAYERS = 8;
 const NAMES = ["Alice", "Bob", "Chloé", "Driss", "Emma", "Farid", "Gaïa", "Hugo"];
 const AVATARS = ["🦊", "🐸", "🐙", "🦄", "🐲", "🐼", "🦁", "🐺"];
-const GAME_ID = new URLSearchParams(window.location.search).get("game") ?? "sdk-test";
+const REQUESTED_GAME = new URLSearchParams(window.location.search).get("game") ?? "sdk-test";
 
 /** The first player in the room is the host, as in the real lobby. */
 function withHost(players: GamePlayer[]): GamePlayer[] {
@@ -19,6 +20,18 @@ export default function GameHostPreview() {
   const [players, setPlayers] = useState<GamePlayer[]>([]);
   const [nextId, setNextId] = useState(1);
   const [sdkVersion, setSdkVersion] = useState<string | null>(null);
+  const [gameId, setGameId] = useState(
+    () => games.find((game) => game.id === REQUESTED_GAME)?.id ?? games[0]?.id ?? null
+  );
+  const game = games.find((candidate) => candidate.id === gameId) ?? null;
+
+  function chooseGame(id: string) {
+    setGameId(id);
+    setSdkVersion(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("game", id);
+    window.history.replaceState(null, "", url);
+  }
 
   function addPlayer() {
     const index = (nextId - 1) % NAMES.length;
@@ -53,12 +66,55 @@ export default function GameHostPreview() {
         <h1 id="preview-title" style={{ fontSize: 28 }}>
           Game host preview
         </h1>
+        <label htmlFor="preview-game" style={{ display: "block", marginTop: 16, fontSize: 16 }}>
+          Game
+        </label>
+        <select
+          id="preview-game"
+          value={gameId ?? ""}
+          onChange={(event) => chooseGame(event.target.value)}
+          disabled={games.length === 0}
+          style={{ marginTop: 4, width: "100%", minHeight: 44, fontSize: 16 }}
+        >
+          {games.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.name} ({candidate.players.min}–{candidate.players.max} players)
+            </option>
+          ))}
+        </select>
         <p style={{ marginTop: 8, color: "var(--byoc-mist-2)", fontSize: 16 }}>
-          Game <code>{GAME_ID}</code>:{" "}
           <span role="status">
-            {sdkVersion ? `connected (SDK ${sdkVersion})` : "waiting for connect()"}
+            {!game
+              ? "No valid game in games/."
+              : sdkVersion
+                ? `Connected (SDK ${sdkVersion})`
+                : "Waiting for connect()"}
           </span>
         </p>
+
+        {rejected.length > 0 && (
+          <section
+            aria-labelledby="rejected-title"
+            className="card"
+            style={{ marginTop: 16, padding: 16 }}
+          >
+            <h2 id="rejected-title" style={{ fontSize: 18 }}>
+              Not in the catalog
+            </h2>
+            {rejected.map(({ folder, errors }) => (
+              <div key={folder} style={{ marginTop: 12, fontSize: 14 }}>
+                <p>
+                  <code>games/{folder}</code>
+                </p>
+                <ul style={{ marginTop: 4, paddingLeft: 20 }}>
+                  {errors.map((error) => (
+                    <li key={error}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
 
         <button
           className="btn-primary"
@@ -91,12 +147,14 @@ export default function GameHostPreview() {
         </ul>
       </section>
 
-      <GameFrame
-        gameId={GAME_ID}
-        title={`Game ${GAME_ID}`}
-        players={players}
-        onReady={({ sdkVersion }) => setSdkVersion(sdkVersion)}
-      />
+      {game && (
+        <GameFrame
+          key={game.id}
+          game={game}
+          players={players}
+          onReady={({ sdkVersion }) => setSdkVersion(sdkVersion)}
+        />
+      )}
     </main>
   );
 }

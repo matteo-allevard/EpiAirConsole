@@ -21,7 +21,7 @@ If a service is ever recreated, Render may add a random suffix to its URL when t
 | Service | Build command | Start / publish |
 | --- | --- | --- |
 | Server | `npm ci && npm run build -w @byoc/server` (esbuild bundle in `apps/server/dist/index.cjs`) | `npm start -w @byoc/server`, health check on `/api/health` |
-| Console | `npm ci && npm run build -w @byoc/console` | `apps/console/dist`, every path rewritten to `index.html` |
+| Console | `npm ci && npm run build -w @byoc/console` | `apps/console/dist`, with each game in `dist/games/<id>/` (served with `Access-Control-Allow-Origin: *`); every other path rewritten to `index.html` |
 | Controller | `npm ci && npm run build -w @byoc/controller` | `apps/controller/dist`, every path rewritten to `index.html` |
 
 To check the production build of the server locally:
