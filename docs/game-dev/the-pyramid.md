@@ -11,7 +11,7 @@ Everyone gets 4 cards on their phone, has a few seconds to memorise them, then t
 
 ## Where the players are
 
-The subject describes a console on one screen with every player joining from their own phone: players are **in the same room, in front of the same TV** (latency target measured on a local network). Games between distant rooms are only a bonus of the subject. This is why a challenged card is simply **shown on the TV**: everyone sees it at the same time, and the server checks it, so nobody has to pass their phone around.
+The subject describes a console on one screen with every player joining from their own phone: players are **in the same room, in front of the same TV** (latency target measured on a local network). Games between distant rooms are only a bonus of the subject. This is why a challenged card is simply **shown on the TV**: everyone sees it at the same time, and the game checks it, so nobody has to pass their phone around.
 
 ## Why this game
 
@@ -19,14 +19,14 @@ The Pyramid is built on the traditional "pyramid" card game. Its mechanics are f
 
 | Requirement for the party game (subject) | How The Pyramid covers it |
 | --- | --- |
-| Private information | Each player's cards exist only on their own phone; the server never sends a hand to anyone else |
+| Private information | Each player's cards are shown only on their own phone: the game sends each hand to one player, and the server forwards it to that phone only |
 | Votes | *Accept* or *Liar!* when targeted; multiple choice questions in the *Red or Black* deal |
 | Text input | In-game table talk: players send short messages from their phone, shown on the TV |
 | Drawing | **Not covered yet** — see [Open questions](#open-questions) |
 
 ## Setup
 
-- A standard 52-card deck, shuffled by the server
+- A standard 52-card deck, shuffled by the game
 - **4 cards per player.** With 8 players: 32 cards dealt + 15 in the pyramid = 47 ≤ 52
 - **A pyramid of 15 face-down cards** on the TV: 5 at the base, then 4, 3, 2 and 1 at the top
 - Only the **value** of a card counts (any 7 matches a 7); the suit never does
@@ -135,7 +135,7 @@ The controller changes several times during a round: it shows the platform's abi
 | Private messages (E7-06) | Each player's hand, sent to their phone only |
 | Controller switching (E6-05) | Claim → hand out → answer → reveal, in every round |
 | Game lifecycle and turns (E7-05) | 15 rounds with timed steps, scores, end of game |
-| Server authority (E3-08) | The server deals, keeps every hand, checks every claim and reveal; a modified phone cannot see other hands or fake a card |
+| Server validation (E3-08) | The game, on the console, deals, keeps every hand and checks every claim and reveal ([ADR 0005](../adr/0005-sdk-architecture.md)). The server forwards each hand to its owner's phone only, and rejects any input that is not in the player's current controller: a modified phone cannot see other hands, claim outside table time or reveal a card it does not have |
 | Reconnection (E3-04) | A player who drops comes back with the same hand and the same score |
 | Targeted vibration (E7-06) | Only the players who receive points feel it |
 | Achievements (E11-03) | See below |

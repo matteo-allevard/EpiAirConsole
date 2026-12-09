@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Continuous deployment on Render: `render.yaml` Blueprint for the server, console and controller, deployed after the CI passes on `main`
 - Production build of the server (esbuild bundle) and `npm start`
 - ADR 0004: hosting on Render (real-time server as a web service, console and controller as static sites)
+- ADR 0006: our games in TypeScript, DOM rendering by default, no game engine
 - ADR 0005: SDK architecture and game contract. Games run in a sandboxed iframe on the console and use `@byoc/sdk`, phones show controllers described in JSON, and the server relays and validates without running any game
 - Screen SDK (E7-02): `@byoc/sdk` with `connect()`, the player list (nickname, avatar, host, connection) and the `playerJoin`, `playerLeave` and `playerReconnect` events; the console runs a game in a sandboxed iframe and keeps it informed of the players; game messages and their validators in `@byoc/protocol`
 - `games/sdk-test`, a test game that shows the players and the SDK events, and a development-only preview page (`/dev/game-host`) to run a game with simulated players
@@ -41,6 +42,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - ADR 0003: English for code and documentation
 - ECHO action game concept (E8-01): asymmetric horror, pure-sound gameplay, both roles fully playable without sight (`docs/game-dev/echo.md`)
 - Room creation flow (E3-01): the host opens the console, clicks "Create a room", and gets a short non-guessable code plus a QR code. The server supports multiple rooms in parallel with unique 4-character codes.
+- Player join flow (E3-02): pseudo + avatar picker, Socket.IO join handshake, 8-player cap, first joiner becomes host, silent promotion on leave
+- Console full-screen toggle (E4-01)
+- Controller displays game layout via a temporary demo trigger (E5-01) — real game start lands in E4-02
+- Local phone join guide with firewall, port conflicts and troubleshooting (E14-01, `docs/technical/local-phone.md`)
+- `VERSION` file and `## Version` section in README (E1-08)
 - Product identity (E2): Byoc logo, Night violet palette with WCAG contrast ratios, two-page style guide and full identity guide in `docs/brand/`
 - Sound identity (E2-03): interface sounds, one note per player, startup jingle and room ambience, synthesized in the browser and can be turned off
 - `@byoc/ui` package with brand tokens, motion tokens, spinner, progress bar, skeleton, beacon loader and sounds
