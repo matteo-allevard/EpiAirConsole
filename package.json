@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "games/*"
   ],
   "overrides": {
     "ws": "^8.23.1"
@@ -30,7 +31,8 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
-    "prepare": "husky || true"
+    "prepare": "husky || true",
+    "dev:echo": "npm run dev -w @byoc/game-echo"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.0",
