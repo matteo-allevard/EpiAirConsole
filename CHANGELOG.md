@@ -16,6 +16,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Controller components in `@byoc/ui`: button, d-pad and joystick, usable with touch, keyboard and screen readers; the joystick sends at most 30 messages per second, only when it moves (E6-01, E6-02)
+- Controller layout types and validators in `@byoc/protocol` (`validateControllerLayout`, `validateControllerInput`); the server rejects a game with an invalid layout and any input that does not match the current layout
+- The controller behaves like an app: screen kept on, full screen at the first tap, orientation lock or "turn your phone" screen, no accidental zoom, scroll or text selection, web app manifest (E5-02)
+- Developer mode on the console (local, or `?dev` online): simulated controllers in the browser, message log, latency from press to console and to the server against the 100 ms target (E7-01)
+- Controller demo page (`/demo.html`, development only) to try every component on a real phone
+
+### Fixed
+
+- A phone on the local network can now join a room in development: the console and controller dev servers forward `/api` and `/socket.io` to the real-time server, instead of the phone trying to reach its own `localhost`. Joining shows an error after 8 seconds instead of waiting forever when the server cannot be reached
+- A phone stays in the room when a game stops: it shows the waiting screen instead of the join form (which made it join a second time)
+- Simulated controllers are numbered 1, 2, 3… and reuse the number of a removed one, instead of jumping by two
+- Players already in the room now receive the game's controller when the game starts, not only players who join afterwards
+
 - Online URLs of the console, the controller and the server in the README and the deployment documentation
 - Continuous deployment on Render: `render.yaml` Blueprint for the server, console and controller, deployed after the CI passes on `main`
 - Production build of the server (esbuild bundle) and `npm start`

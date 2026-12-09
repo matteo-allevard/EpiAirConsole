@@ -1,13 +1,23 @@
 import { io, type Socket } from "socket.io-client";
-import { EVENTS, type Room, type ConsoleSubscribeResponse } from "@byoc/protocol";
+import {
+  EVENTS,
+  type ConsoleSubscribeResponse,
+  type GameLayout,
+  type PlayerInputEvent,
+  type Room,
+} from "@byoc/protocol";
+import { serverBaseUrl } from "@byoc/ui";
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "http://localhost:3000";
+// "" in development: the Vite dev server forwards /socket.io to the real-time server.
+const SERVER_URL = serverBaseUrl(import.meta.env.VITE_SERVER_URL);
 
 let socket: Socket | null = null;
 
-function connect(): Socket {
+/** The console's single connection to the server (shared with the developer mode). */
+export function connect(): Socket {
   if (socket) return socket;
-  socket = io(SERVER_URL, { transports: ["websocket"] });
+  const options = { transports: ["websocket"] };
+  socket = SERVER_URL ? io(SERVER_URL, options) : io(options);
   return socket;
 }
 
@@ -27,16 +37,39 @@ export function onRoomState(cb: (room: Room) => void): () => void {
   return () => s.off(EVENTS.ROOM_STATE, cb);
 }
 
+/** Demo game: every controller component, to try them on a phone or in the simulator. */
+export const DEMO_LAYOUT: GameLayout = {
+  id: "demo",
+  components: [
+    { id: "title", type: "label", text: "Demo game running" },
+    { id: "stick", type: "joystick", label: "Move" },
+    { id: "pad", type: "dpad", label: "Direction pad" },
+    { id: "a", type: "button", label: "Jump", icon: "A" },
+    { id: "b", type: "button", label: "Dash", icon: "B" },
+    { id: "action", type: "button", label: "Action", size: "large" },
+  ],
+};
+
 export function startDemoGame(code: string): void {
-  connect().emit(EVENTS.GAME_START, {
-    code,
-    name: "demo",
-    layout: {
-      components: [
-        { type: "label", text: "Demo game running" },
-        { type: "button", id: "action", label: "Action" },
-      ],
-    },
+  connect().emit(EVENTS.GAME_START, { code, name: "demo", layout: DEMO_LAYOUT });
+}
+
+export function onPlayerInput(cb: (input: PlayerInputEvent) => void): () => void {
+  const s = connect();
+  s.on(EVENTS.PLAYER_INPUT, cb);
+  return () => s.off(EVENTS.PLAYER_INPUT, cb);
+}
+
+/** Round trip to the server, in milliseconds (developer mode). */
+export function ping(timeoutMs = 2000): Promise<number> {
+  const sentAt = performance.now();
+  return new Promise((resolve, reject) => {
+    connect()
+      .timeout(timeoutMs)
+      .emit(EVENTS.PING, sentAt, (err: Error | null) => {
+        if (err) reject(err);
+        else resolve(performance.now() - sentAt);
+      });
   });
 }
 

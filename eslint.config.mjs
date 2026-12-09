@@ -26,9 +26,13 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
 
-  // Browser code: console and controller (React)
+  // Browser code: console, controller and shared UI (React)
   {
-    files: ["apps/console/src/**/*.{ts,tsx}", "apps/controller/src/**/*.{ts,tsx}"],
+    files: [
+      "apps/console/src/**/*.{ts,tsx}",
+      "apps/controller/src/**/*.{ts,tsx}",
+      "packages/ui/src/**/*.{ts,tsx}",
+    ],
     languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks, "jsx-a11y": jsxA11y },
     rules: {
