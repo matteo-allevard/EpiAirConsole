@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
-import { JoinRoom } from "./pages/JoinRoom";
+import { JoinRoom, type JoinedPlayer } from "./pages/JoinRoom";
+import { Waiting } from "./pages/Waiting";
 import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
-import { EVENTS, type GameLayout as GameLayoutType } from "@byoc/protocol";
+import { simulatedPlayer } from "./simulated";
+import { EVENTS, type Room } from "@byoc/protocol";
+
+type RunningGame = NonNullable<Room["game"]>;
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
   const code = (params.get("room") ?? "").toUpperCase();
-  const [joined, setJoined] = useState(false);
-  const [gameLayout, setGameLayout] = useState<GameLayoutType | null>(null);
+  const simulated = simulatedPlayer(params);
+  // Kept here, not in JoinRoom: the player stays in the room when a game starts and stops.
+  const [player, setPlayer] = useState<JoinedPlayer | null>(null);
+  const joined = player !== null;
+  const [game, setGame] = useState<RunningGame | null>(null);
 
   useEffect(() => {
     if (!joined) return;
     const s = connectPlayer();
-    const onStart = (layout: GameLayoutType) => setGameLayout(layout);
-    const onStop = () => setGameLayout(null);
+    const onStart = (started: RunningGame) => setGame(started);
+    const onStop = () => setGame(null);
     s.on(EVENTS.GAME_STARTED, onStart);
     s.on(EVENTS.GAME_STOPPED, onStop);
     return () => {
@@ -34,9 +41,13 @@ export function App() {
     );
   }
 
-  if (joined && gameLayout) {
-    return <GameLayout layout={gameLayout} />;
+  if (player && game) {
+    return <GameLayout layout={game.layout} />;
   }
 
-  return <JoinRoom code={code} onJoined={() => setJoined(true)} />;
+  if (player) {
+    return <Waiting player={player} />;
+  }
+
+  return <JoinRoom code={code} onJoined={setPlayer} autoJoin={simulated ?? undefined} />;
 }

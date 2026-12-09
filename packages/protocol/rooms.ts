@@ -1,19 +1,13 @@
+import type { ControllerInputValue, ControllerLayout } from "./controller";
+
 export interface Player {
   id: string;
   pseudo: string;
   avatar: string;
 }
 
-export interface LayoutComponent {
-  type: "label" | "button";
-  id?: string;
-  text?: string;
-  label?: string;
-}
-
-export interface GameLayout {
-  components: LayoutComponent[];
-}
+/** The controller layout a game shows on the phones (see controller.ts). */
+export type GameLayout = ControllerLayout;
 
 export interface Room {
   code: string;
@@ -46,6 +40,8 @@ export const EVENTS = {
   GAME_STARTED: "game:started",
   GAME_STOPPED: "game:stopped",
   PLAYER_INPUT: "player:input",
+  /** Developer mode: the server answers with the same value, to measure the round trip. */
+  PING: "dev:ping",
 } as const;
 
 export interface PlayerJoinPayload {
@@ -61,5 +57,12 @@ export type ConsoleSubscribeResponse = { ok: true; room: Room } | { ok: false; e
 
 export interface PlayerInputPayload {
   componentId: string;
-  value: unknown;
+  value: ControllerInputValue;
+  /** Date.now() on the phone when the input happened. Used by the developer mode latency. */
+  sentAt?: number;
+}
+
+/** What the console receives for each input accepted by the server. */
+export interface PlayerInputEvent extends PlayerInputPayload {
+  playerId: string;
 }

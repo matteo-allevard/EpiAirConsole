@@ -13,6 +13,7 @@ const sdkVersion = (JSON.parse(fs.readFileSync(sdkPackage, "utf8")) as { version
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, "");
+  const serverTarget = `http://localhost:${env.PORT ?? 3000}`;
   return {
     envDir,
     plugins: [react(), byocGames({ gamesDir, sdkVersion })],
@@ -23,6 +24,12 @@ export default defineConfig(({ mode }) => {
       // the origin "null" (ADR 0005 §8). Allow it next to Vite's default localhost origins.
       cors: {
         origin: [/^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/, "null"],
+      },
+      // Forward API and real-time traffic to the server, so the page and the server share one
+      // origin. A phone on the local network then reaches the server through this address.
+      proxy: {
+        "/api": { target: serverTarget },
+        "/socket.io": { target: serverTarget, ws: true },
       },
     },
   };

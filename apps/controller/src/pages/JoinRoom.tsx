@@ -1,61 +1,55 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AVATARS, PSEUDO_MIN, PSEUDO_MAX } from "@byoc/protocol";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { joinRoom } from "../api/socket";
 
-type Status = "idle" | "loading" | "joined" | "error";
+type Status = "idle" | "loading" | "error";
 
-export function JoinRoom({ code, onJoined }: { code: string; onJoined: () => void }) {
-  const [pseudo, setPseudo] = useState("");
-  const [avatar, setAvatar] = useState<string>(AVATARS[0]);
+/** The player as the server accepted them. */
+export interface JoinedPlayer {
+  pseudo: string;
+  avatar: string;
+  isHost: boolean;
+}
+
+interface Props {
+  code: string;
+  onJoined: (player: JoinedPlayer) => void;
+  /** Join at once with this pseudo and avatar (simulated controllers in developer mode). */
+  autoJoin?: { pseudo: string; avatar: string };
+}
+
+export function JoinRoom({ code, onJoined, autoJoin }: Props) {
+  const [pseudo, setPseudo] = useState(autoJoin?.pseudo ?? "");
+  const [avatar, setAvatar] = useState<string>(autoJoin?.avatar ?? AVATARS[0]);
   const [status, setStatus] = useState<Status>("idle");
-  const [isHost, setIsHost] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleJoin(e: React.FormEvent) {
-    e.preventDefault();
-    if (status === "loading") return;
+  async function join(asPseudo: string, asAvatar: string) {
     setStatus("loading");
     setError(null);
-    const res = await joinRoom(code, pseudo, avatar);
+    const res = await joinRoom(code, asPseudo, asAvatar);
     if (res.ok) {
-      setIsHost(res.isHost);
-      setStatus("joined");
-      onJoined();
+      onJoined({ pseudo: asPseudo, avatar: asAvatar, isHost: res.isHost });
     } else {
       setError(res.error);
       setStatus("error");
     }
   }
 
-  if (status === "joined") {
-    return (
-      <main style={{ padding: 32, textAlign: "center" }}>
-        <p style={{ fontSize: 64, margin: 0 }}>{avatar}</p>
-        <h1 style={{ fontSize: 28, marginTop: 16 }}>You&rsquo;re in!</h1>
-        {isHost && (
-          <p
-            style={{
-              marginTop: 12,
-              display: "inline-block",
-              padding: "6px 14px",
-              borderRadius: 999,
-              background: "var(--soleil)",
-              color: "var(--nuit)",
-              fontWeight: 700,
-              fontSize: 14,
-              letterSpacing: "0.05em",
-            }}
-          >
-            HOST
-          </p>
-        )}
-        <p style={{ color: "var(--byoc-mist-2)", marginTop: 16 }}>
-          Waiting for the host to start the game…
-        </p>
-      </main>
-    );
+  async function handleJoin(e: React.FormEvent) {
+    e.preventDefault();
+    if (status === "loading") return;
+    await join(pseudo, avatar);
   }
+
+  const autoJoined = useRef(false);
+  useEffect(() => {
+    if (!autoJoin || autoJoined.current) return;
+    autoJoined.current = true;
+    void join(autoJoin.pseudo, autoJoin.avatar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- join once, on mount
+  }, []);
 
   return (
     <main style={{ padding: 32, maxWidth: 480, margin: "0 auto" }}>
