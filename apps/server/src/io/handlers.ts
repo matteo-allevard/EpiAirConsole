@@ -2,10 +2,14 @@ import type { Server, Socket } from "socket.io";
 import type { RoomManager } from "../rooms/manager";
 import {
   EVENTS,
+  validateControllerInput,
+  validateControllerLayout,
+  type ConsoleSubscribeResponse,
+  type GameLayout,
+  type PlayerInputEvent,
+  type PlayerInputPayload,
   type PlayerJoinPayload,
   type PlayerJoinResponse,
-  type ConsoleSubscribeResponse,
-  type PlayerInputPayload,
 } from "@byoc/protocol";
 
 interface SocketData {
@@ -15,6 +19,29 @@ interface SocketData {
 }
 
 const consoleRoom = (code: string) => `console:${code}`;
+const playersRoom = (code: string) => `players:${code}`;
+
+/**
+ * Checks an input against the layout the phone currently shows (ADR 0005, §1): the component
+ * must exist, be enabled and visible, and the value must match its type. Returns the event to
+ * forward to the console, or null when the input is rejected.
+ */
+export function acceptInput(
+  layout: GameLayout | undefined,
+  playerId: string,
+  payload: unknown
+): PlayerInputEvent | null {
+  if (!layout || typeof payload !== "object" || payload === null) return null;
+  const { componentId, value, sentAt } = payload as Partial<PlayerInputPayload>;
+  const component = layout.components.find((c) => c.id === componentId);
+  if (!component || !validateControllerInput(component, value)) return null;
+  return {
+    playerId,
+    componentId: component.id,
+    value: value!,
+    ...(typeof sentAt === "number" && Number.isFinite(sentAt) ? { sentAt } : {}),
+  };
+}
 
 export function registerHandlers(io: Server, manager: RoomManager): void {
   io.on("connection", (socket: Socket) => {
@@ -23,6 +50,12 @@ export function registerHandlers(io: Server, manager: RoomManager): void {
     socket.on(
       EVENTS.PLAYER_JOIN,
       (payload: PlayerJoinPayload, ack: (r: PlayerJoinResponse) => void) => {
+        // One player per connection: a second join on the same socket (a client that lost track
+        // of its state) must not create a duplicate player.
+        if (data.role === "player" && data.code && data.playerId) {
+          ack({ ok: false, error: "This device has already joined the room" });
+          return;
+        }
         try {
           const { player, isHost } = manager.addPlayer(
             payload.code,
@@ -32,6 +65,7 @@ export function registerHandlers(io: Server, manager: RoomManager): void {
           data.role = "player";
           data.code = payload.code.toUpperCase();
           data.playerId = player.id;
+          socket.join(playersRoom(data.code));
 
           const room = manager.get(data.code)!;
           io.to(consoleRoom(data.code)).emit(EVENTS.ROOM_STATE, room);
@@ -67,19 +101,17 @@ export function registerHandlers(io: Server, manager: RoomManager): void {
 
     socket.on(
       EVENTS.GAME_START,
-      ({
-        code,
-        name,
-        layout,
-      }: {
-        code: string;
-        name: string;
-        layout: { components: unknown[] };
-      }) => {
+      ({ code, name, layout }: { code: string; name: string; layout: unknown }) => {
+        const errors = validateControllerLayout(layout);
+        if (errors.length > 0) {
+          console.warn(`[server] game "${name}" rejected: invalid layout`, errors);
+          return;
+        }
         try {
-          const room = manager.startGame(code, name, layout as never);
+          const room = manager.startGame(code, name, layout as GameLayout);
           io.to(consoleRoom(room.code)).emit(EVENTS.ROOM_STATE, room);
           io.to(consoleRoom(room.code)).emit(EVENTS.GAME_STARTED, room.game);
+          io.to(playersRoom(room.code)).emit(EVENTS.GAME_STARTED, room.game);
         } catch {
           // demo only, ignore
         }
@@ -91,17 +123,22 @@ export function registerHandlers(io: Server, manager: RoomManager): void {
         const room = manager.stopGame(code);
         io.to(consoleRoom(room.code)).emit(EVENTS.ROOM_STATE, room);
         io.to(consoleRoom(room.code)).emit(EVENTS.GAME_STOPPED);
+        io.to(playersRoom(room.code)).emit(EVENTS.GAME_STOPPED);
       } catch {
         // ignore
       }
     });
 
-    socket.on(EVENTS.PLAYER_INPUT, (payload: PlayerInputPayload) => {
+    socket.on(EVENTS.PLAYER_INPUT, (payload: unknown) => {
       if (data.role !== "player" || !data.code || !data.playerId) return;
-      io.to(consoleRoom(data.code)).emit(EVENTS.PLAYER_INPUT, {
-        playerId: data.playerId,
-        ...payload,
-      });
+      const event = acceptInput(manager.get(data.code)?.game?.layout, data.playerId, payload);
+      if (!event) return; // not in the current layout, disabled, or wrong value: rejected
+      io.to(consoleRoom(data.code)).emit(EVENTS.PLAYER_INPUT, event);
+    });
+
+    // Developer mode: echo the value so the caller can measure the round trip.
+    socket.on(EVENTS.PING, (sentAt: unknown, ack: unknown) => {
+      if (typeof ack === "function") ack(sentAt);
     });
 
     socket.on("disconnect", () => {

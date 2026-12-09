@@ -1,0 +1,198 @@
+/* Controller components (E5-02, E6-01, E6-02). Uses the Byoc tokens from brand/tokens.css.
+   Sizes are in rem so that they follow the phone's text size setting. */
+
+/* ---------- App-like behaviour (E5-02) ---------- */
+
+/* No pull-to-refresh or rubber-band scroll while the controller is shown. */
+html:has(.byoc-ctrl-shell),
+body:has(.byoc-ctrl-shell) {
+  overscroll-behavior: none;
+}
+
+.byoc-ctrl-shell {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--byoc-night, #1b1530);
+  color: var(--byoc-mist, #f5f1ff);
+  font-family: var(--byoc-font-text, system-ui, sans-serif);
+  /* No double-tap zoom, no grey flash, no text selection, no long-press callout. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Text fields stay selectable and editable. */
+.byoc-ctrl-shell input,
+.byoc-ctrl-shell textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.byoc-ctrl-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Layout ---------- */
+
+.byoc-ctrl-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: 100dvh;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+/* Landscape layouts: stick on the left, buttons on the right, like a gamepad. */
+.byoc-ctrl-view--landscape {
+  justify-content: space-around;
+}
+
+.byoc-ctrl-label {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 1.25rem;
+}
+
+/* ---------- Buttons (E6-01) ---------- */
+
+.byoc-ctrl-button,
+.byoc-ctrl-dpad button {
+  box-sizing: border-box;
+  min-width: max(var(--byoc-touch-target, 44px), 4.5rem);
+  min-height: max(var(--byoc-touch-target, 44px), 4.5rem);
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--byoc-lilac, #b9a3f0);
+  border-radius: var(--byoc-radius-button, 12px);
+  background: var(--byoc-night-2, #2a2148);
+  color: var(--byoc-mist, #f5f1ff);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  /* The control handles every touch itself: no scroll, no zoom on it. */
+  touch-action: none;
+  cursor: pointer;
+}
+
+.byoc-ctrl-button--large {
+  flex-basis: 100%;
+  min-height: max(var(--byoc-touch-target, 44px), 6rem);
+}
+
+.byoc-ctrl-button__icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.byoc-ctrl-button.is-pressed,
+.byoc-ctrl-dpad button.is-pressed {
+  border-color: var(--byoc-sun, #ffd23f);
+  background: var(--byoc-sun, #ffd23f);
+  color: var(--byoc-night, #1b1530);
+}
+
+.byoc-ctrl-button:focus-visible,
+.byoc-ctrl-dpad button:focus-visible,
+.byoc-ctrl-joystick__base:focus-visible {
+  outline: 3px solid var(--byoc-sun, #ffd23f);
+  outline-offset: 3px;
+}
+
+.byoc-ctrl-button:disabled,
+.byoc-ctrl-dpad button:disabled,
+.byoc-ctrl-joystick__base:disabled {
+  border-style: dashed;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- D-pad (E6-01) ---------- */
+
+.byoc-ctrl-dpad {
+  display: grid;
+  grid-template: repeat(3, max(var(--byoc-touch-target, 44px), 4.5rem)) / repeat(
+      3,
+      max(var(--byoc-touch-target, 44px), 4.5rem)
+    );
+  gap: 0.25rem;
+  touch-action: none;
+}
+
+.byoc-ctrl-dpad button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.byoc-ctrl-dpad__up {
+  grid-area: 1 / 2;
+}
+.byoc-ctrl-dpad__left {
+  grid-area: 2 / 1;
+}
+.byoc-ctrl-dpad__right {
+  grid-area: 2 / 3;
+}
+.byoc-ctrl-dpad__down {
+  grid-area: 3 / 2;
+}
+
+/* ---------- Joystick (E6-02) ---------- */
+
+.byoc-ctrl-joystick__base {
+  position: relative;
+  width: min(14rem, 42vmin);
+  min-width: 8rem;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--byoc-lilac, #b9a3f0);
+  border-radius: 50%;
+  background: var(--byoc-night-2, #2a2148);
+  touch-action: none;
+  cursor: grab;
+}
+
+.byoc-ctrl-joystick__knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--byoc-sun, #ffd23f);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* ---------- Rotate hint ---------- */
+
+.byoc-ctrl-rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  background: var(--byoc-night, #1b1530);
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.byoc-ctrl-rotate__icon {
+  font-size: 4rem;
+}

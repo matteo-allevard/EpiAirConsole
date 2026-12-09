@@ -155,7 +155,8 @@ describe("RoomManager — game", () => {
     const room = m.create();
     m.addPlayer(room.code, "Alice", "🦊");
     const updated = m.startGame(room.code, "demo", {
-      components: [{ type: "label", text: "Demo" }],
+      id: "demo",
+      components: [{ id: "title", type: "label", text: "Demo" }],
     });
     expect(updated.game).not.toBeNull();
     expect(updated.game?.name).toBe("demo");
@@ -165,15 +166,15 @@ describe("RoomManager — game", () => {
     const m = new RoomManager();
     const room = m.create();
     m.addPlayer(room.code, "Alice", "🦊");
-    m.startGame(room.code, "demo", { components: [] });
-    expect(() => m.startGame(room.code, "demo2", { components: [] })).toThrow(/already running/);
+    m.startGame(room.code, "demo", { id: "demo", components: [] });
+    expect(() => m.startGame(room.code, "demo2", { id: "demo", components: [] })).toThrow(/already running/);
   });
 
   it("stops a game", () => {
     const m = new RoomManager();
     const room = m.create();
     m.addPlayer(room.code, "Alice", "🦊");
-    m.startGame(room.code, "demo", { components: [] });
+    m.startGame(room.code, "demo", { id: "demo", components: [] });
     const stopped = m.stopGame(room.code);
     expect(stopped.game).toBeNull();
   });

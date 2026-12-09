@@ -5,7 +5,11 @@ import { Logo } from "../components/Logo";
 import { RoomCode } from "../components/RoomCode";
 import { RoomQRCode } from "../components/RoomQRCode";
 import { PlayersList } from "../components/PlayersList";
+import { DevPanel } from "../dev/DevPanel";
+import { isDevMode } from "../dev/simulator";
 import { MAX_PLAYERS, type CreateRoomResponse, type Room } from "@byoc/protocol";
+
+const devMode = isDevMode(window.location.search, import.meta.env.DEV);
 
 export function Home() {
   const [created, setCreated] = useState<CreateRoomResponse | null>(null);
@@ -142,6 +146,8 @@ export function Home() {
             </h2>
             <PlayersList players={players} hostId={hostId} />
           </div>
+
+          {devMode && <DevPanel code={created.code} playerCount={players.length} />}
         </section>
       )}
     </main>

@@ -1,0 +1,78 @@
+import "./controller.css";
+import { useEffect, useState } from "react";
+import type { LayoutComponent, ControllerInputValue, ControllerLayout } from "@byoc/protocol";
+import { ControllerButton } from "./ControllerButton";
+import { ControllerDpad } from "./ControllerDpad";
+import { ControllerJoystick } from "./ControllerJoystick";
+import { isWrongOrientation, lockOrientation } from "./device";
+
+export type ControllerInputHandler = (componentId: string, value: ControllerInputValue) => void;
+
+interface Props {
+  layout: ControllerLayout;
+  onInput: ControllerInputHandler;
+}
+
+function usePortrait(): boolean {
+  const query = "(orientation: portrait)";
+  const [portrait, setPortrait] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setPortrait(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return portrait;
+}
+
+function Component({
+  component,
+  onInput,
+}: {
+  component: LayoutComponent;
+  onInput: ControllerInputHandler;
+}) {
+  if (component.hidden) return null;
+  switch (component.type) {
+    case "label":
+      return <p className="byoc-ctrl-label">{component.text}</p>;
+    case "button":
+      return <ControllerButton component={component} onInput={onInput} />;
+    case "dpad":
+      return <ControllerDpad component={component} onInput={onInput} />;
+    case "joystick":
+      return <ControllerJoystick component={component} onInput={onInput} />;
+  }
+}
+
+/**
+ * Draws a controller layout sent by a game (ADR 0005, §5) with the platform's components,
+ * and reports every input with the id of the component that produced it.
+ */
+export function ControllerView({ layout, onInput }: Props) {
+  const portrait = usePortrait();
+  const wrongWay = isWrongOrientation(layout.orientation, portrait);
+
+  useEffect(() => {
+    if (layout.orientation) void lockOrientation(layout.orientation);
+  }, [layout.orientation]);
+
+  return (
+    <div
+      className={`byoc-ctrl-view byoc-ctrl-view--${layout.orientation ?? "any"}`}
+      data-layout={layout.id}
+    >
+      {layout.components.map((component) => (
+        <Component key={component.id} component={component} onInput={onInput} />
+      ))}
+      {wrongWay && (
+        <div className="byoc-ctrl-rotate" role="alert">
+          <span aria-hidden="true" className="byoc-ctrl-rotate__icon">
+            ⟳
+          </span>
+          <p>Turn your phone to {layout.orientation} to play.</p>
+        </div>
+      )}
+    </div>
+  );
+}
