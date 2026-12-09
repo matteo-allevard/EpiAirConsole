@@ -3,25 +3,15 @@
   "id": "echo",
   "name": "ECHO: The Food Chain",
   "version": "0.1.0",
-  "sdk": "^1.0.0",
+  "sdk": "^0.1.0",
   "description": "Asymmetric horror, pure sound. Both roles fully playable without sight.",
   "players": { "min": 2, "max": 5 },
   "durationMinutes": 2,
   "entry": "index.html",
   "components": ["button", "joystick"],
-  "sensors": ["gyroscope"],
+  "sensors": [],
   "requires": ["headphones", "vibration"],
   "permissions": [],
-  "sounds": {
-    "ping": "sounds/ping.ogg",
-    "echo_objective": "sounds/echo_objective.ogg",
-    "echo_wall": "sounds/echo_wall.ogg",
-    "echo_prey": "sounds/echo_prey.ogg",
-    "echo_predator": "sounds/echo_predator.ogg",
-    "growl": "sounds/growl.ogg",
-    "whisper": "sounds/whisper.ogg",
-    "lunge": "sounds/lunge.ogg",
-    "damage": "sounds/damage.ogg"
-  },
-  "accessibility": ["colour-blind", "slow-mode", "reduced-motion", "no-flashing", "screen-reader"]
+  "sounds": {},
+  "accessibility": ["no-flashing", "reduced-motion"]
 }
