@@ -1,8 +1,8 @@
-import type { GameLayout as GameLayoutType } from "@byoc/protocol";
+import type { ControllerLayout } from "@byoc/protocol";
 import { sendInput } from "../api/socket";
 import { LayoutRenderer } from "../components/LayoutRenderer";
 
-export function GameLayout({ layout }: { layout: GameLayoutType }) {
+export function GameLayout({ layout }: { layout: ControllerLayout }) {
   return (
     <main
       style={{

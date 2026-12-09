@@ -1,5 +1,5 @@
 import { io, type Socket } from "socket.io-client";
-import { EVENTS, type PlayerJoinResponse } from "@byoc/protocol";
+import { EVENTS, type PlayerInputPayload, type PlayerJoinResponse } from "@byoc/protocol";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "http://localhost:3000";
 
@@ -22,6 +22,8 @@ export function joinRoom(
   });
 }
 
-export function sendInput(componentId: string, value: unknown): void {
-  connectPlayer().emit(EVENTS.PLAYER_INPUT, { componentId, value });
+/** Sends one action. The server checks it against this player's layout. */
+export function sendInput(component: string, value: unknown): void {
+  const payload: PlayerInputPayload = { component, value };
+  connectPlayer().emit(EVENTS.PLAYER_INPUT, payload);
 }

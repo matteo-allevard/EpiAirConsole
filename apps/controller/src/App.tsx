@@ -2,26 +2,23 @@ import { useEffect, useState } from "react";
 import { JoinRoom } from "./pages/JoinRoom";
 import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
-import { EVENTS, type GameLayout as GameLayoutType } from "@byoc/protocol";
+import { EVENTS, type ControllerLayout } from "@byoc/protocol";
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
   const code = (params.get("room") ?? "").toUpperCase();
   const [joined, setJoined] = useState(false);
-  const [gameLayout, setGameLayout] = useState<GameLayoutType | null>(null);
+  const [gameLayout, setGameLayout] = useState<ControllerLayout | null>(null);
 
+  // Listen before joining: the server may send a layout as soon as the player is in the room.
   useEffect(() => {
-    if (!joined) return;
     const s = connectPlayer();
-    const onStart = (layout: GameLayoutType) => setGameLayout(layout);
-    const onStop = () => setGameLayout(null);
-    s.on(EVENTS.GAME_STARTED, onStart);
-    s.on(EVENTS.GAME_STOPPED, onStop);
+    const onLayout = (layout: ControllerLayout | null) => setGameLayout(layout);
+    s.on(EVENTS.CONTROLLER_LAYOUT, onLayout);
     return () => {
-      s.off(EVENTS.GAME_STARTED, onStart);
-      s.off(EVENTS.GAME_STOPPED, onStop);
+      s.off(EVENTS.CONTROLLER_LAYOUT, onLayout);
     };
-  }, [joined]);
+  }, []);
 
   if (!/^[A-Z2-9]{4}$/.test(code)) {
     return (
