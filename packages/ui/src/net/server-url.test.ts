@@ -17,7 +17,9 @@ describe("isLocalUrl", () => {
 
 describe("serverBaseUrl", () => {
   it("uses a real address as is, without trailing slash", () => {
-    expect(serverBaseUrl("https://byoc-server.onrender.com/")).toBe("https://byoc-server.onrender.com");
+    expect(serverBaseUrl("https://byoc-server.onrender.com/")).toBe(
+      "https://byoc-server.onrender.com"
+    );
   });
 
   it("uses the page's own origin for an empty or local address", () => {

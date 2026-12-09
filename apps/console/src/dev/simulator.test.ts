@@ -46,7 +46,12 @@ describe("latencyStats", () => {
   });
 
   it("computes last, average and max, and checks the 100 ms target", () => {
-    expect(latencyStats([10, 20, 31.4])).toEqual({ last: 31, average: 20, max: 31, onTarget: true });
+    expect(latencyStats([10, 20, 31.4])).toEqual({
+      last: 31,
+      average: 20,
+      max: 31,
+      onTarget: true,
+    });
     expect(latencyStats([90, 150]).onTarget).toBe(false);
   });
 });
@@ -89,7 +94,13 @@ describe("summarize", () => {
 
 describe("pushLog", () => {
   it("adds at the top and keeps the latest entries", () => {
-    const entry = (id: number): LogEntry => ({ id, at: id, direction: "in", event: "e", payload: "" });
+    const entry = (id: number): LogEntry => ({
+      id,
+      at: id,
+      direction: "in",
+      event: "e",
+      payload: "",
+    });
     const log = Array.from({ length: MAX_LOG_ENTRIES }, (_, i) => entry(i));
     const next = pushLog(log, entry(-1));
     expect(next).toHaveLength(MAX_LOG_ENTRIES);

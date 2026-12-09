@@ -37,7 +37,8 @@ export function joinRoom(
         if (err) {
           resolve({
             ok: false,
-            error: "Cannot reach the server. Check that your phone is on the same Wi-Fi, then try again.",
+            error:
+              "Cannot reach the server. Check that your phone is on the same Wi-Fi, then try again.",
           });
         } else {
           resolve(res);

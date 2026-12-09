@@ -123,7 +123,10 @@ describe("registerHandlers", () => {
       Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "player-1" });
       const ack = vi.fn();
 
-      harness.handlers.get(EVENTS.PLAYER_JOIN)!({ code: "ABCD", pseudo: "Alice", avatar: "a" }, ack);
+      harness.handlers.get(EVENTS.PLAYER_JOIN)!(
+        { code: "ABCD", pseudo: "Alice", avatar: "a" },
+        ack
+      );
 
       expect(harness.manager.addPlayer).not.toHaveBeenCalled();
       expect(ack).toHaveBeenCalledWith({
@@ -328,7 +331,10 @@ describe("registerHandlers", () => {
       harness.manager.get.mockReturnValue({ code: "ABCD", game: { name: "demo", layout } });
 
       harness.handlers.get(EVENTS.PLAYER_INPUT)!({ componentId: "stick", value: { x: 5, y: 0 } });
-      harness.handlers.get(EVENTS.PLAYER_INPUT)!({ componentId: "ghost", value: { pressed: true } });
+      harness.handlers.get(EVENTS.PLAYER_INPUT)!({
+        componentId: "ghost",
+        value: { pressed: true },
+      });
 
       expect(harness.emit).not.toHaveBeenCalled();
     });
@@ -431,7 +437,9 @@ describe("acceptInput", () => {
   };
 
   it("accepts a valid input and drops an invalid sentAt", () => {
-    expect(acceptInput(layout, "p1", { componentId: "a", value: { pressed: true }, sentAt: "x" })).toEqual({
+    expect(
+      acceptInput(layout, "p1", { componentId: "a", value: { pressed: true }, sentAt: "x" })
+    ).toEqual({
       playerId: "p1",
       componentId: "a",
       value: { pressed: true },

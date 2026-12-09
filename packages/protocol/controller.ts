@@ -52,11 +52,7 @@ export interface JoystickComponent extends ComponentBase {
   label: string;
 }
 
-export type LayoutComponent =
-  | LabelComponent
-  | ButtonComponent
-  | DpadComponent
-  | JoystickComponent;
+export type LayoutComponent = LabelComponent | ButtonComponent | DpadComponent | JoystickComponent;
 
 export interface ControllerLayout {
   id: string;

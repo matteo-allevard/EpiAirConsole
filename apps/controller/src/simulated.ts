@@ -5,7 +5,9 @@ import { AVATARS } from "@byoc/protocol";
  * and optionally `pseudo` and `avatar`. It joins the room at once, without the form.
  * Returns null for a normal phone.
  */
-export function simulatedPlayer(params: URLSearchParams): { pseudo: string; avatar: string } | null {
+export function simulatedPlayer(
+  params: URLSearchParams
+): { pseudo: string; avatar: string } | null {
   const sim = params.get("sim");
   if (sim === null) return null;
   const index = Math.max(1, Number.parseInt(sim, 10) || 1);

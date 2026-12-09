@@ -5,7 +5,11 @@ const here = { protocol: "http:", hostname: "localhost" };
 
 describe("resolveControllerBase", () => {
   it("uses the controller URL configured on the server first", () => {
-    const info = { controllerUrl: "https://ctrl.example", lanIp: "192.168.1.2", controllerPort: 5174 };
+    const info = {
+      controllerUrl: "https://ctrl.example",
+      lanIp: "192.168.1.2",
+      controllerPort: 5174,
+    };
     expect(resolveControllerBase(info, "lan", here)).toBe("https://ctrl.example");
   });
 

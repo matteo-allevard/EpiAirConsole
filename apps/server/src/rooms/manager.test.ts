@@ -167,7 +167,9 @@ describe("RoomManager — game", () => {
     const room = m.create();
     m.addPlayer(room.code, "Alice", "🦊");
     m.startGame(room.code, "demo", { id: "demo", components: [] });
-    expect(() => m.startGame(room.code, "demo2", { id: "demo", components: [] })).toThrow(/already running/);
+    expect(() => m.startGame(room.code, "demo2", { id: "demo", components: [] })).toThrow(
+      /already running/
+    );
   });
 
   it("stops a game", () => {

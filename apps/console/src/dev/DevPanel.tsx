@@ -24,12 +24,20 @@ function LatencyCard({ title, hint, stats }: { title: string; hint: string; stat
   const status =
     stats.onTarget === null ? "no data yet" : stats.onTarget ? "on target" : "over target";
   return (
-    <div className="dev-latency" role="group" aria-label={`${title}: ${formatMs(stats.average)} average, ${status}`}>
+    <div
+      className="dev-latency"
+      role="group"
+      aria-label={`${title}: ${formatMs(stats.average)} average, ${status}`}
+    >
       <h3>{title}</h3>
       <p className="dev-latency__value">
         {formatMs(stats.average)}
         <span className={`dev-badge dev-badge--${stats.onTarget === false ? "bad" : "ok"}`}>
-          {stats.onTarget === null ? "–" : stats.onTarget ? `< ${LATENCY_TARGET_MS} ms` : `≥ ${LATENCY_TARGET_MS} ms`}
+          {stats.onTarget === null
+            ? "–"
+            : stats.onTarget
+              ? `< ${LATENCY_TARGET_MS} ms`
+              : `≥ ${LATENCY_TARGET_MS} ms`}
         </span>
       </p>
       <p className="dev-latency__detail">
@@ -161,7 +169,10 @@ export function DevPanel({ code, playerCount }: { code: string; playerCount: num
                   ✕
                 </button>
               </div>
-              <iframe title={`Simulated controller: Bot ${index}`} src={simulatorUrl(base, code, index)} />
+              <iframe
+                title={`Simulated controller: Bot ${index}`}
+                src={simulatorUrl(base, code, index)}
+              />
             </li>
           ))}
         </ul>
@@ -171,10 +182,18 @@ export function DevPanel({ code, playerCount }: { code: string; playerCount: num
         <div className="dev-log__header">
           <h3>Messages ({log.length})</h3>
           <div className="dev-panel__actions">
-            <button type="button" className="dev-button dev-button--small" onClick={() => setPaused((p) => !p)}>
+            <button
+              type="button"
+              className="dev-button dev-button--small"
+              onClick={() => setPaused((p) => !p)}
+            >
               {paused ? "Resume" : "Pause"}
             </button>
-            <button type="button" className="dev-button dev-button--small" onClick={() => setLog([])}>
+            <button
+              type="button"
+              className="dev-button dev-button--small"
+              onClick={() => setLog([])}
+            >
               Clear
             </button>
           </div>
