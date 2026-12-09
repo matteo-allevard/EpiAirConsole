@@ -1,18 +1,9 @@
+import type { ControllerLayout } from "./controller";
+
 export interface Player {
   id: string;
   pseudo: string;
   avatar: string;
-}
-
-export interface LayoutComponent {
-  type: "label" | "button";
-  id?: string;
-  text?: string;
-  label?: string;
-}
-
-export interface GameLayout {
-  components: LayoutComponent[];
 }
 
 export interface Room {
@@ -20,7 +11,7 @@ export interface Room {
   createdAt: number;
   players: Player[];
   hostId: string | null;
-  game: { name: string; layout: GameLayout } | null;
+  game: { name: string; layout: ControllerLayout } | null;
 }
 
 export interface CreateRoomResponse {
@@ -45,7 +36,12 @@ export const EVENTS = {
   GAME_STOP: "game:stop",
   GAME_STARTED: "game:started",
   GAME_STOPPED: "game:stopped",
+  /** Phone → server (`PlayerInputPayload`) → console (`PlayerInput`): one action of a player. */
   PLAYER_INPUT: "player:input",
+  /** Console → server: the layout the game gives to some players. */
+  CONTROLLER_SET: "controller:set",
+  /** Server → one phone: the layout to show, or null for the waiting screen. */
+  CONTROLLER_LAYOUT: "controller:layout",
 } as const;
 
 export interface PlayerJoinPayload {
@@ -59,7 +55,17 @@ export type PlayerJoinResponse =
 
 export type ConsoleSubscribeResponse = { ok: true; room: Room } | { ok: false; error: string };
 
+/** Phone → server. The server checks it against the player's layout before relaying it. */
 export interface PlayerInputPayload {
-  componentId: string;
+  component: string;
   value: unknown;
 }
+
+/** Console → server. The server keeps the layout of each player and sends it to their phone. */
+export interface ControllerSetPayload {
+  playerIds: string[];
+  layout: ControllerLayout;
+}
+
+export type ControllerSetResponse =
+  { ok: true; playerIds: string[] } | { ok: false; error: string };
