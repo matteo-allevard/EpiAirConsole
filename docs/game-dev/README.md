@@ -11,9 +11,9 @@ A game is a static web page with a `manifest.json`, run in a sandboxed iframe on
 | Page | Content |
 | --- | --- |
 | Quick start | Create, run and test an empty game in the developer mode |
-| SDK reference | Players, inputs, controller layouts, private feedback (sound, vibration), game lifecycle, turns, scores, achievements |
+| [SDK reference](sdk-reference.md) | Players, inputs, controller layouts, private feedback (sound, vibration), game lifecycle, turns, scores, achievements. *Today: connection and players* |
 | Controller layouts | Describing a controller in JSON, changing it during the game, what each component sends |
 | Controller components | Buttons, D-pad, joystick, touch area, text input, multiple choice, drawing, sensors |
 | Accessibility options | Colour-blind modes, text size, slow mode, subtitles, text-to-speech, no flashing, no vibration |
-| Game manifest | Name, version, players, duration, components, sensors, requirements, sounds, accessibility features |
+| [Game manifest](manifest-reference.md) | Name, version, players, duration, components, sensors, requirements, sounds, accessibility features; how the catalog is built |
 | Tutorial | From zero to a small multiplayer game |

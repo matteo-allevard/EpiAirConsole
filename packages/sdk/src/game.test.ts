@@ -1,0 +1,145 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GamePlayer } from "@byoc/protocol";
+import { connect, DEFAULT_CONNECT_TIMEOUT_MS } from "./game";
+import { createTestBridge } from "./test-bridge";
+import { SDK_VERSION } from "./version";
+import pkg from "../package.json";
+
+const alice: GamePlayer = { id: "a", pseudo: "Alice", avatar: "🦊", isHost: true, connected: true };
+const bob: GamePlayer = { id: "b", pseudo: "Bob", avatar: "🐸", isHost: false, connected: true };
+
+async function connected(players: GamePlayer[] = [alice]) {
+  const consoleSide = createTestBridge();
+  const pending = connect({ bridge: consoleSide.bridge });
+  consoleSide.welcome(players);
+  return { consoleSide, game: await pending };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("connect", () => {
+  it("says hello to the console with the SDK version", () => {
+    const consoleSide = createTestBridge();
+    void connect({ bridge: consoleSide.bridge });
+    expect(consoleSide.sent).toEqual([{ type: "hello", payload: { sdkVersion: SDK_VERSION } }]);
+  });
+
+  it("sends the version written in package.json", () => {
+    expect(SDK_VERSION).toBe(pkg.version);
+  });
+
+  it("resolves with the players of the welcome message", async () => {
+    const { game } = await connected([alice, bob]);
+    expect(game.players).toEqual([alice, bob]);
+  });
+
+  it("ignores a player list that comes before the welcome", async () => {
+    const consoleSide = createTestBridge();
+    const pending = connect({ bridge: consoleSide.bridge });
+    consoleSide.players([bob]);
+    consoleSide.welcome([alice]);
+    expect((await pending).players).toEqual([alice]);
+  });
+
+  it("fails with a clear message when no console answers", async () => {
+    vi.useFakeTimers();
+    const consoleSide = createTestBridge();
+    const pending = connect({ bridge: consoleSide.bridge });
+    vi.advanceTimersByTime(DEFAULT_CONNECT_TIMEOUT_MS);
+    await expect(pending).rejects.toThrow(/No answer from the Byoc console after 10000 ms/);
+    expect(consoleSide.listeners()).toBe(0);
+  });
+
+  it("accepts another timeout", async () => {
+    vi.useFakeTimers();
+    const consoleSide = createTestBridge();
+    const pending = connect({ bridge: consoleSide.bridge, timeoutMs: 50 });
+    vi.advanceTimersByTime(50);
+    await expect(pending).rejects.toThrow(/after 50 ms/);
+  });
+});
+
+describe("game.players", () => {
+  it("cannot be changed by the game", async () => {
+    const { game } = await connected();
+    expect(Object.isFrozen(game.players)).toBe(true);
+    expect(Object.isFrozen(game.players[0])).toBe(true);
+  });
+
+  it("follows each new player list", async () => {
+    const { consoleSide, game } = await connected();
+    consoleSide.players([alice, bob]);
+    expect(game.players).toEqual([alice, bob]);
+  });
+});
+
+describe("player events", () => {
+  it("announces a player who joins, with the list already updated", async () => {
+    const { consoleSide, game } = await connected();
+    const seen: unknown[] = [];
+    game.on("playerJoin", (player) => seen.push([player, game.players.length]));
+    consoleSide.players([alice, bob]);
+    expect(seen).toEqual([[bob, 2]]);
+  });
+
+  it("announces a player who leaves", async () => {
+    const { consoleSide, game } = await connected([alice, bob]);
+    const onLeave = vi.fn();
+    game.on("playerLeave", onLeave);
+    consoleSide.players([alice]);
+    expect(onLeave).toHaveBeenCalledWith({ ...bob, connected: false });
+  });
+
+  it("announces a player who loses the connection, then comes back", async () => {
+    const { consoleSide, game } = await connected([alice, bob]);
+    const onLeave = vi.fn();
+    const onReconnect = vi.fn();
+    game.on("playerLeave", onLeave);
+    game.on("playerReconnect", onReconnect);
+
+    consoleSide.players([alice, { ...bob, connected: false }]);
+    expect(onLeave).toHaveBeenCalledWith({ ...bob, connected: false });
+    expect(game.players).toHaveLength(2);
+
+    consoleSide.players([alice, bob]);
+    expect(onReconnect).toHaveBeenCalledWith(bob);
+  });
+
+  it("announces again a disconnected player who leaves the room, with the seat freed", async () => {
+    const { consoleSide, game } = await connected([alice, { ...bob, connected: false }]);
+    const seen: unknown[] = [];
+    game.on("playerLeave", (player) => seen.push([player.id, game.players.length]));
+    consoleSide.players([alice]);
+    expect(seen).toEqual([["b", 1]]);
+  });
+
+  it("stops calling a handler once removed", async () => {
+    const { consoleSide, game } = await connected();
+    const onJoin = vi.fn();
+    const off = game.on("playerJoin", onJoin);
+    off();
+    consoleSide.players([alice, bob]);
+    expect(onJoin).not.toHaveBeenCalled();
+  });
+
+  it("calls every handler of an event", async () => {
+    const { consoleSide, game } = await connected();
+    const first = vi.fn();
+    const second = vi.fn();
+    game.on("playerJoin", first);
+    game.on("playerJoin", second);
+    consoleSide.players([alice, bob]);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it("treats a second welcome as a new player list", async () => {
+    const { consoleSide, game } = await connected();
+    const onJoin = vi.fn();
+    game.on("playerJoin", onJoin);
+    consoleSide.welcome([alice, bob]);
+    expect(onJoin).toHaveBeenCalledWith(bob);
+  });
+});

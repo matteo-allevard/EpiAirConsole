@@ -40,9 +40,19 @@ services:
       paths:
         - apps/console/**
         - packages/protocol/**
+        - packages/ui/**
+        - packages/sdk/**
+        - games/**
         - package.json
         - package-lock.json
         - render.yaml
+    # Each game is built into dist/games/<id>/ with the console (ADR 0005 §3).
+    # A game runs in a sandboxed iframe whose origin is "null": its scripts and the sounds the
+    # phones preload are cross-origin requests, so they need this header.
+    headers:
+      - path: /games/*
+        name: Access-Control-Allow-Origin
+        value: "*"
     routes:
       - type: rewrite
         source: /*
