@@ -32,6 +32,7 @@ All the documentation of Byoc lives in this folder, in Markdown, and is written 
 | --- | --- |
 | [Accessibility statement](accessibility-statement.md) | Level reached, known limits, planned actions |
 | [Brand](brand/README.md) | Logo, colours, typography, sounds, motion and usage rules |
+| [Art direction and accessibility](brand/accessibility.md) | Why the art direction meets WCAG 2.2 AA and the RGAA, contrast table, rules for every screen |
 | [Credits](CREDITS.md) | External assets and their licences |
 
 

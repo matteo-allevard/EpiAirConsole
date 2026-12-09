@@ -1,28 +1,36 @@
 /* Byoc design tokens: colours, typography and shape (Night violet theme).
    Fonts are free (SIL Open Font License) and served by Google Fonts:
    @import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500&display=swap");
-   Contrast ratios are measured against Night (dark mode) or Paper (light variant). */
+   Contrast ratios are measured against Night (dark mode) or Paper (light variant); every pair the
+   art direction allows is checked by contrast.test.ts (WCAG 2.2 AA, RGAA: docs/brand/accessibility.md). */
 :root {
   /* Dark mode: console and controller */
   --byoc-night: #1b1530; /* main background */
   --byoc-night-2: #2a2148; /* cards, controller */
-  --byoc-night-3: #3a2f5e; /* borders, hover; never for text */
-  --byoc-sun: #ffd23f; /* primary action, logo · 12.2:1 */
-  --byoc-lilac: #b9a3f0; /* secondary, labels, lighthouse tower · 8.0:1 */
-  --byoc-ember: #ff8a5b; /* occasional accent · 7.6:1 */
+  --byoc-night-3: #3a2f5e; /* hover, separators; never for text or the outline of a control */
+  --byoc-line: #8578b5; /* outline of fields and controls · 3.7:1 on Night 2, 3:1 on Night 3 */
+  --byoc-sun: #ffd23f; /* primary action, logo · 12.1:1 */
+  --byoc-lilac: #b9a3f0; /* secondary, labels, lighthouse tower · 7.9:1 */
+  --byoc-ember: #ff8a5b; /* occasional accent · 7.5:1 */
   --byoc-mist: #f5f1ff; /* main text · 15.8:1 */
   --byoc-mist-2: #a89fc4; /* secondary text · 7.0:1 */
 
   /* States */
   --byoc-success: #3ddc97; /* 9.9:1 */
-  --byoc-error: #ff6b7a; /* 6.4:1 */
-  --byoc-info: #7cc4ff; /* 9.4:1 */
+  --byoc-error: #ff6b7a; /* 6.3:1; never on Night 3 (4.3:1) */
+  --byoc-info: #7cc4ff; /* 9.3:1 */
 
-  /* Light variant: documents and print */
+  /* Light variant: documents, print and any Paper area (.byoc-light) */
   --byoc-paper: #fbf9ff;
-  --byoc-ink: #1b1530; /* 16.8:1 */
-  --byoc-violet: #5b3fc4; /* 6.8:1 */
-  --byoc-dark-sun: #8a6a00; /* readable yellow on light backgrounds · 4.9:1 */
+  --byoc-ink: #1b1530; /* 16.7:1 */
+  --byoc-violet: #5b3fc4; /* 6.8:1; titles, links, focus */
+  --byoc-dark-sun: #8a6a00; /* readable yellow on light backgrounds · 4.8:1 */
+  --byoc-dark-success: #1e7a4e; /* 5.0:1 */
+  --byoc-dark-error: #c42a3e; /* 5.3:1 */
+  --byoc-dark-info: #1a6baa; /* 5.3:1 */
+
+  /* Keyboard focus: Sun on dark backgrounds, Violet on light ones (Sun is 1.3:1 on Paper) */
+  --byoc-focus: var(--byoc-sun);
 
   /* Player colours 1 to 8: always shown with the player number */
   --byoc-player-1: #ffd23f;
@@ -45,4 +53,9 @@
   --byoc-radius-button: 12px;
   --byoc-radius-card: 20px;
   --byoc-touch-target: 44px;
+}
+
+/* Light variant: put this class on a container with a Paper background. */
+.byoc-light {
+  --byoc-focus: var(--byoc-violet);
 }
