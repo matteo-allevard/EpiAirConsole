@@ -1,5 +1,11 @@
 // Messages between the console (game host) and a game in its sandboxed iframe.
 // See docs/adr/0005-sdk-architecture.md, sections 6 and 8.
+import {
+  parseLayout,
+  type ControllerLayout,
+  type InputValue,
+  type PlayerInput,
+} from "./controller";
 
 /** Version of the postMessage envelope. The console refuses any other value. */
 export const GAME_PROTOCOL_VERSION = 1;
@@ -32,8 +38,23 @@ export interface PlayersMessage {
   payload: { players: GamePlayer[] };
 }
 
-export type GameToConsoleMessage = HelloMessage;
-export type ConsoleToGameMessage = WelcomeMessage | PlayersMessage;
+/** Who a message is for: every player in the room, or some of them by id. */
+export type PlayerTarget = "all" | string[];
+
+/** Game → console: show this layout on the phones of `target`. */
+export interface SetControllerMessage {
+  type: "setController";
+  payload: { target: PlayerTarget; layout: ControllerLayout };
+}
+
+/** Console → game: one action of one player, already checked by the server. */
+export interface InputMessage {
+  type: "input";
+  payload: PlayerInput;
+}
+
+export type GameToConsoleMessage = HelloMessage | SetControllerMessage;
+export type ConsoleToGameMessage = WelcomeMessage | PlayersMessage | InputMessage;
 
 /** What actually travels through postMessage. */
 export type Envelope<M extends { type: string; payload: unknown }> = M & {
@@ -103,6 +124,30 @@ export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessag
         return { ok: false, error: '"hello" message needs a payload.sdkVersion string' };
       }
       return { ok: true, message: { type, payload: { sdkVersion: payload.sdkVersion } } };
+    case "setController": {
+      const { target } = payload;
+      const validTarget =
+        target === "all" ||
+        (Array.isArray(target) &&
+          target.every((id: unknown) => typeof id === "string" && id !== ""));
+      if (!validTarget) {
+        return {
+          ok: false,
+          error: '"setController" message: payload.target must be "all" or a list of player ids',
+        };
+      }
+      const layout = parseLayout(payload.layout);
+      if (!layout.ok) {
+        return {
+          ok: false,
+          error: `"setController" message: invalid layout: ${layout.errors.join("; ")}`,
+        };
+      }
+      return {
+        ok: true,
+        message: { type, payload: { target: target as PlayerTarget, layout: layout.layout } },
+      };
+    }
     default:
       return { ok: false, error: `unknown message type from the game: "${type}"` };
   }
@@ -120,6 +165,22 @@ export function parseConsoleMessage(data: unknown): ParseResult<ConsoleToGameMes
       const players = parsePlayers(payload);
       if (typeof players === "string") return { ok: false, error: `"${type}" message: ${players}` };
       return { ok: true, message: { type, payload: { players } } };
+    }
+    case "input": {
+      const { playerId, component, value } = payload;
+      if (typeof playerId !== "string" || playerId === "") {
+        return { ok: false, error: '"input" message needs a payload.playerId string' };
+      }
+      if (typeof component !== "string" || component === "") {
+        return { ok: false, error: '"input" message needs a payload.component string' };
+      }
+      // The server already checked the value against the player's layout.
+      if (!isRecord(value))
+        return { ok: false, error: '"input" message needs a payload.value object' };
+      return {
+        ok: true,
+        message: { type, payload: { playerId, component, value: value as unknown as InputValue } },
+      };
     }
     default:
       return { ok: false, error: `unknown message type from the console: "${type}"` };

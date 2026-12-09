@@ -105,3 +105,59 @@ describe("parseConsoleMessage", () => {
     expect(parseConsoleMessage(null).ok).toBe(false);
   });
 });
+
+describe("setController and input messages", () => {
+  const layout = { id: "main", components: [{ type: "button", id: "fire", label: "Fire" }] };
+
+  it("accepts a layout for every player or for some of them", () => {
+    for (const target of ["all", ["p1", "p2"], []]) {
+      const message = { type: "setController", payload: { target, layout } };
+      expect(parseGameMessage(toEnvelope(message))).toEqual({ ok: true, message });
+    }
+  });
+
+  it("rejects a bad target or an invalid layout, with the reason", () => {
+    for (const target of ["p1", [""], [3], null]) {
+      const result = parseGameMessage({
+        byoc: 1,
+        type: "setController",
+        payload: { target, layout },
+      });
+      expect(result).toEqual({
+        ok: false,
+        error: '"setController" message: payload.target must be "all" or a list of player ids',
+      });
+    }
+    const result = parseGameMessage({
+      byoc: 1,
+      type: "setController",
+      payload: {
+        target: "all",
+        layout: { id: "main", components: [{ type: "button", id: "fire" }] },
+      },
+    });
+    expect(result).toEqual({
+      ok: false,
+      error:
+        '"setController" message: invalid layout: components[0] (button "fire"): label must be a non-empty string, read by screen readers',
+    });
+  });
+
+  it("accepts an input from the console", () => {
+    const message = {
+      type: "input",
+      payload: { playerId: "p1", component: "fire", value: { pressed: true } },
+    };
+    expect(parseConsoleMessage(toEnvelope(message))).toEqual({ ok: true, message });
+  });
+
+  it.each([
+    [{ component: "fire", value: {} }, "payload.playerId"],
+    [{ playerId: "p1", component: "", value: {} }, "payload.component"],
+    [{ playerId: "p1", component: "fire", value: true }, "payload.value"],
+  ])("rejects an incomplete input %j", (payload, error) => {
+    const result = parseConsoleMessage({ byoc: 1, type: "input", payload });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain(error);
+  });
+});

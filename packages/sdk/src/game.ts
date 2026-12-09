@@ -1,6 +1,12 @@
-import type { ConsoleToGameMessage, GamePlayer } from "@byoc/protocol";
+import {
+  parseLayout,
+  type ConsoleToGameMessage,
+  type ControllerLayout,
+  type GamePlayer,
+  type PlayerInput,
+} from "@byoc/protocol";
 import { createWindowBridge, type Bridge } from "./bridge";
-import { diffPlayers, type PlayerEventName } from "./players";
+import { diffPlayers } from "./players";
 import { SDK_VERSION } from "./version";
 
 export type Player = Readonly<GamePlayer>;
@@ -9,7 +15,12 @@ export interface GameEvents {
   playerJoin: (player: Player) => void;
   playerLeave: (player: Player) => void;
   playerReconnect: (player: Player) => void;
+  /** One action of one player on a component of their layout, already checked by the server. */
+  input: (input: Readonly<PlayerInput>) => void;
 }
+
+/** Who a layout is for: `"all"` the players in the room, one player id, or several. */
+export type ControllerTarget = "all" | string | readonly string[];
 
 export interface ConnectOptions {
   /** Where messages go. Defaults to postMessage with the console around the iframe. */
@@ -31,11 +42,14 @@ export class Game {
     playerJoin: new Set(),
     playerLeave: new Set(),
     playerReconnect: new Set(),
+    input: new Set(),
   };
+  readonly #bridge: Bridge;
 
   /** @internal Use `connect()`. */
-  constructor(players: readonly GamePlayer[]) {
+  constructor(players: readonly GamePlayer[], bridge: Bridge) {
     this.#players = freeze(players);
+    this.#bridge = bridge;
   }
 
   /** Everyone in the room, including players whose phone is disconnected (`connected: false`). */
@@ -52,16 +66,43 @@ export class Game {
     };
   }
 
+  /**
+   * Shows a layout on the phones of `target`: `"all"` (the players in the room now), one player
+   * id, or a list of ids. It replaces the layout those phones had. Players who join later get
+   * nothing until the game gives them a layout.
+   *
+   * Throws if the layout breaks the rules of the SDK reference, with every problem in the message.
+   */
+  setController(target: ControllerTarget, layout: ControllerLayout): void {
+    const ids = target === "all" ? "all" : typeof target === "string" ? [target] : [...target];
+    if (ids !== "all" && !ids.every((id) => typeof id === "string" && id !== "")) {
+      throw new TypeError(
+        'setController: target must be "all", a player id or a list of player ids'
+      );
+    }
+    const result = parseLayout(layout);
+    if (!result.ok) {
+      throw new TypeError(`setController: invalid layout\n- ${result.errors.join("\n- ")}`);
+    }
+    this.#bridge.send({ type: "setController", payload: { target: ids, layout: result.layout } });
+  }
+
   /** @internal Called by the bridge with each console message. */
   receive(message: ConsoleToGameMessage): void {
+    if (message.type === "input") {
+      this.#emit("input", Object.freeze({ ...message.payload }));
+      return;
+    }
     const events = diffPlayers(this.#players, message.payload.players);
     // Update the list first, so that handlers already see it.
     this.#players = freeze(message.payload.players);
     for (const { name, player } of events) this.#emit(name, Object.freeze({ ...player }));
   }
 
-  #emit(name: PlayerEventName, player: Player): void {
-    for (const handler of [...this.#handlers[name]]) handler(player);
+  #emit<E extends keyof GameEvents>(name: E, ...args: Parameters<GameEvents[E]>): void {
+    for (const handler of [...this.#handlers[name]]) {
+      (handler as (...values: Parameters<GameEvents[E]>) => void)(...args);
+    }
   }
 }
 
@@ -91,7 +132,7 @@ export function connect(options: ConnectOptions = {}): Promise<Game> {
         game.receive(message);
       } else if (message.type === "welcome") {
         clearTimeout(timer);
-        game = new Game(message.payload.players);
+        game = new Game(message.payload.players, bridge);
         resolve(game);
       }
     });

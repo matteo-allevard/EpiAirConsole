@@ -15,6 +15,7 @@ function setup(overrides: Partial<GameHostOptions> = {}) {
     players: [alice],
     onReady: vi.fn(),
     onInvalidMessage: vi.fn(),
+    onSetController: vi.fn(),
     ...overrides,
   };
   const host = new GameHost(options);
@@ -99,5 +100,65 @@ describe("GameHost", () => {
       expect.objectContaining({ type: "welcome", payload: { players: [bob] } }),
       "*"
     );
+  });
+
+  describe("controllers and inputs", () => {
+    const layout = {
+      id: "main",
+      components: [{ type: "button" as const, id: "fire", label: "Fire" }],
+    };
+    const setController = (target: unknown) =>
+      toEnvelope({ type: "setController", payload: { target, layout } } as never);
+
+    it("passes a layout for every player to the console, with their ids", () => {
+      const { host, options, fromGame } = setup({ players: [alice, bob] });
+      fromGame(hello);
+      fromGame(setController("all"));
+      expect(options.onSetController).toHaveBeenCalledWith({ playerIds: ["a", "b"], layout });
+      host.setPlayers([bob]);
+      fromGame(setController("all"));
+      expect(options.onSetController).toHaveBeenLastCalledWith({ playerIds: ["b"], layout });
+    });
+
+    it("drops and reports the players the console does not know", () => {
+      const { options, fromGame } = setup({ players: [alice, bob] });
+      fromGame(setController(["b", "ghost"]));
+      expect(options.onSetController).toHaveBeenCalledWith({ playerIds: ["b"], layout });
+      expect(options.onInvalidMessage).toHaveBeenCalledWith(
+        '"setController" message: unknown player "ghost"',
+        expect.anything()
+      );
+      fromGame(setController(["ghost"]));
+      expect(options.onSetController).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports an invalid layout without passing it on", () => {
+      const { options, fromGame } = setup();
+      fromGame({
+        byoc: 1,
+        type: "setController",
+        payload: { target: "all", layout: { id: "main", components: [{ type: "button" }] } },
+      });
+      expect(options.onSetController).not.toHaveBeenCalled();
+      expect(options.onInvalidMessage).toHaveBeenCalledWith(
+        expect.stringMatching(/^"setController" message: invalid layout: /),
+        expect.anything()
+      );
+    });
+
+    it("sends the game the inputs of its players, once it is ready", () => {
+      const { host, gameWindow, fromGame } = setup();
+      const input = { playerId: "a", component: "fire", value: { pressed: true } };
+      host.sendInput(input);
+      expect(gameWindow.postMessage).not.toHaveBeenCalled();
+      fromGame(hello);
+      host.sendInput(input);
+      host.sendInput({ ...input, playerId: "gone" });
+      expect(gameWindow.postMessage).toHaveBeenCalledTimes(2);
+      expect(gameWindow.postMessage).toHaveBeenLastCalledWith(
+        toEnvelope({ type: "input", payload: input }),
+        "*"
+      );
+    });
   });
 });

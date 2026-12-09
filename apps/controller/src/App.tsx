@@ -4,9 +4,7 @@ import { Waiting } from "./pages/Waiting";
 import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
 import { simulatedPlayer } from "./simulated";
-import { EVENTS, type Room } from "@byoc/protocol";
-
-type RunningGame = NonNullable<Room["game"]>;
+import { EVENTS, type ControllerLayout } from "@byoc/protocol";
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
@@ -14,21 +12,18 @@ export function App() {
   const simulated = simulatedPlayer(params);
   // Kept here, not in JoinRoom: the player stays in the room when a game starts and stops.
   const [player, setPlayer] = useState<JoinedPlayer | null>(null);
-  const joined = player !== null;
-  const [game, setGame] = useState<RunningGame | null>(null);
+  // The layout the game gave this player, or null: the waiting screen (ADR 0005 §5).
+  const [layout, setLayout] = useState<ControllerLayout | null>(null);
 
+  // Listen before joining: the server may send a layout as soon as the player is in the room.
   useEffect(() => {
-    if (!joined) return;
     const s = connectPlayer();
-    const onStart = (started: RunningGame) => setGame(started);
-    const onStop = () => setGame(null);
-    s.on(EVENTS.GAME_STARTED, onStart);
-    s.on(EVENTS.GAME_STOPPED, onStop);
+    const onLayout = (next: ControllerLayout | null) => setLayout(next);
+    s.on(EVENTS.CONTROLLER_LAYOUT, onLayout);
     return () => {
-      s.off(EVENTS.GAME_STARTED, onStart);
-      s.off(EVENTS.GAME_STOPPED, onStop);
+      s.off(EVENTS.CONTROLLER_LAYOUT, onLayout);
     };
-  }, [joined]);
+  }, []);
 
   if (!/^[A-Z2-9]{4}$/.test(code)) {
     return (
@@ -41,8 +36,8 @@ export function App() {
     );
   }
 
-  if (player && game) {
-    return <GameLayout layout={game.layout} />;
+  if (player && layout) {
+    return <GameLayout layout={layout} />;
   }
 
   if (player) {

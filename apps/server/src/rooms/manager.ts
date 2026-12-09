@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Room, Player, GameLayout } from "@byoc/protocol";
+import type { ControllerLayout, Room, Player } from "@byoc/protocol";
 import { MAX_PLAYERS, PSEUDO_MIN, PSEUDO_MAX, AVATARS } from "@byoc/protocol";
 import { generateCode } from "./codegen";
 
@@ -75,7 +75,7 @@ export class RoomManager {
     return removed;
   }
 
-  startGame(code: string, name: string, layout: GameLayout): Room {
+  startGame(code: string, name: string, layout: ControllerLayout): Room {
     const room = this.get(code);
     if (!room) throw new Error("Room not found");
     if (room.game) throw new Error("A game is already running");

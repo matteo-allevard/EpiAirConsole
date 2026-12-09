@@ -1,27 +1,12 @@
 // The game manifest: what a game tells the platform about itself (games/<id>/manifest.json).
 // See docs/adr/0005-sdk-architecture.md, section 4, and docs/game-dev/manifest-reference.md.
+import { CONTROLLER_COMPONENTS, type ControllerComponent } from "./controller";
 
 /** The only manifest format the platform reads today. */
 export const MANIFEST_VERSION = 1;
 
 /** A room never has more players than this, so neither does a game. */
 export const MAX_GAME_PLAYERS = 8;
-
-/** Controller components a game may put in a layout (ADR 0005 §5). */
-export const CONTROLLER_COMPONENTS = [
-  "button",
-  "dpad",
-  "joystick",
-  "choice",
-  "text",
-  "touch",
-  "draw",
-  "motion",
-  "label",
-  "list",
-  "image",
-  "timer",
-] as const;
 
 /** Phone sensors a game may read, through the `motion` component. */
 export const SENSORS = ["gyroscope", "accelerometer"] as const;
@@ -47,7 +32,6 @@ export const ACCESSIBILITY_FEATURES = [
   "screen-reader",
 ] as const;
 
-export type ControllerComponent = (typeof CONTROLLER_COMPONENTS)[number];
 export type Sensor = (typeof SENSORS)[number];
 export type Requirement = (typeof REQUIREMENTS)[number];
 export type IframePermission = (typeof IFRAME_PERMISSIONS)[number];
