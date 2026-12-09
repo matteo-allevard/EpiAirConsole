@@ -58,15 +58,16 @@ export function Home() {
         textAlign: "center",
       }}
     >
-      <Logo height={56} />
-
-      <h1 style={{ marginTop: 24, letterSpacing: "0.05em" }}>BYOC</h1>
+      {/* The logo is the page title: one heading, read "BYOC" by screen readers. */}
+      <h1 style={{ margin: 0, lineHeight: 0 }}>
+        <Logo height={56} />
+      </h1>
       <p
         style={{
           fontSize: "var(--size-subtitle)",
           fontWeight: 500,
           color: "var(--byoc-mist-2)",
-          marginTop: 12,
+          marginTop: 24,
           maxWidth: 700,
         }}
       >
