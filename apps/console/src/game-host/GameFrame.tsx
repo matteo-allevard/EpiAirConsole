@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { GameManifest, GamePlayer } from "@byoc/protocol";
+import type { ControllerLayout, GameManifest, GamePlayer, PlayerInput } from "@byoc/protocol";
 import { entryUrlOf, sandboxOf } from "./catalog";
 import { GameHost } from "./GameHost";
 
@@ -8,18 +8,30 @@ interface GameFrameProps {
   game: GameManifest;
   players: readonly GamePlayer[];
   onReady?: (info: { sdkVersion: string }) => void;
+  /** The game gives a layout to some players: send it to the server. */
+  onSetController?: (request: { playerIds: string[]; layout: ControllerLayout }) => void;
+  /** Where the players' inputs come from, such as the server. Returns a function that stops it. */
+  subscribeToInputs?: (listener: (input: PlayerInput) => void) => () => void;
 }
 
 /** Runs a game in a sandboxed iframe and keeps it informed of the players (ADR 0002, ADR 0005). */
-export function GameFrame({ game, players, onReady }: GameFrameProps) {
+export function GameFrame({
+  game,
+  players,
+  onReady,
+  onSetController,
+  subscribeToInputs,
+}: GameFrameProps) {
   const gameId = game.id;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hostRef = useRef<GameHost | null>(null);
   // Read through refs, so that new props do not restart the host and reload the game.
   const playersRef = useRef(players);
   const onReadyRef = useRef(onReady);
+  const onSetControllerRef = useRef(onSetController);
   playersRef.current = players;
   onReadyRef.current = onReady;
+  onSetControllerRef.current = onSetController;
 
   useEffect(() => {
     const host = new GameHost({
@@ -29,6 +41,7 @@ export function GameFrame({ game, players, onReady }: GameFrameProps) {
       onReady: (info) => onReadyRef.current?.(info),
       onInvalidMessage: (error, data) =>
         console.warn(`[game-host] Rejected a message from "${gameId}": ${error}`, data),
+      onSetController: (request) => onSetControllerRef.current?.(request),
     });
     hostRef.current = host;
     host.start();
@@ -41,6 +54,11 @@ export function GameFrame({ game, players, onReady }: GameFrameProps) {
   useEffect(() => {
     hostRef.current?.setPlayers(players);
   }, [players]);
+
+  useEffect(
+    () => subscribeToInputs?.((input) => hostRef.current?.sendInput(input)),
+    [subscribeToInputs]
+  );
 
   return (
     <iframe

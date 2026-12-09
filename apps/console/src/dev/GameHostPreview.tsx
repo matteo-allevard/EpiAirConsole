@@ -1,7 +1,13 @@
-import { useState } from "react";
-import type { GamePlayer } from "@byoc/protocol";
+import { useCallback, useRef, useState } from "react";
+import {
+  checkInput,
+  type ControllerLayout,
+  type GamePlayer,
+  type PlayerInput,
+} from "@byoc/protocol";
 import { games, rejected } from "virtual:byoc-games";
 import { GameFrame } from "../game-host/GameFrame";
+import { SimulatedController } from "./SimulatedController";
 
 // Development only: runs a game with fake players, before the lobby can start one (E4-02).
 // The controller simulator of the developer mode (E7-01) will replace it.
@@ -24,10 +30,33 @@ export default function GameHostPreview() {
     () => games.find((game) => game.id === REQUESTED_GAME)?.id ?? games[0]?.id ?? null
   );
   const game = games.find((candidate) => candidate.id === gameId) ?? null;
+  // What the server would keep: the layout each phone shows, then the reason of the last refusal.
+  const [layouts, setLayouts] = useState<Record<string, ControllerLayout>>({});
+  const [refusals, setRefusals] = useState<Record<string, string | undefined>>({});
+  const inputListeners = useRef(new Set<(input: PlayerInput) => void>());
+
+  const subscribeToInputs = useCallback((listener: (input: PlayerInput) => void) => {
+    inputListeners.current.add(listener);
+    return () => {
+      inputListeners.current.delete(listener);
+    };
+  }, []);
+
+  /** Checks the input like the server does, then passes it to the game. */
+  function sendInput(playerId: string, component: string, value: unknown) {
+    const result = checkInput(layouts[playerId], component, value);
+    setRefusals((current) => ({ ...current, [playerId]: result.ok ? undefined : result.error }));
+    if (!result.ok) return;
+    for (const listener of inputListeners.current) {
+      listener({ playerId, component, value: result.value });
+    }
+  }
 
   function chooseGame(id: string) {
     setGameId(id);
     setSdkVersion(null);
+    setLayouts({});
+    setRefusals({});
     const url = new URL(window.location.href);
     url.searchParams.set("game", id);
     window.history.replaceState(null, "", url);
@@ -56,6 +85,11 @@ export default function GameHostPreview() {
 
   function removePlayer(id: string) {
     setPlayers((current) => withHost(current.filter((player) => player.id !== id)));
+    setLayouts((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
   }
 
   return (
@@ -142,6 +176,22 @@ export default function GameHostPreview() {
                   Remove<span className="visually-hidden"> {player.pseudo}</span>
                 </button>
               </div>
+              <div style={{ marginTop: 12 }}>
+                {player.connected ? (
+                  <SimulatedController
+                    playerName={player.pseudo}
+                    layout={layouts[player.id]}
+                    onInput={(component, value) => sendInput(player.id, component, value)}
+                  />
+                ) : (
+                  <p style={{ fontSize: 14, color: "var(--byoc-mist-2)" }}>Phone disconnected.</p>
+                )}
+                {refusals[player.id] && (
+                  <p role="alert" style={{ fontSize: 14, marginTop: 8 }}>
+                    Refused by the server: {refusals[player.id]}
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -153,6 +203,13 @@ export default function GameHostPreview() {
           game={game}
           players={players}
           onReady={({ sdkVersion }) => setSdkVersion(sdkVersion)}
+          onSetController={({ playerIds, layout }) =>
+            setLayouts((current) => ({
+              ...current,
+              ...Object.fromEntries(playerIds.map((id) => [id, layout])),
+            }))
+          }
+          subscribeToInputs={subscribeToInputs}
         />
       )}
     </main>
