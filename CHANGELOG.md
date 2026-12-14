@@ -57,6 +57,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Product identity (E2): Byoc logo, Night violet palette with WCAG contrast ratios, two-page style guide and full identity guide in `docs/brand/`
 - Sound identity (E2-03): interface sounds, one note per player, startup jingle and room ambience, synthesized in the browser and can be turned off
 - `@byoc/ui` package with brand tokens, motion tokens, spinner, progress bar, skeleton, beacon loader and sounds
+- Art direction accessibility page (`docs/brand/accessibility.md`): why version 1.1 of the art direction meets WCAG 2.2 AA and the RGAA, criterion by criterion, with the contrast table and the rules every screen follows; a test checks every allowed colour pair of `tokens.css`
+- HTML sources of the two PDF guides in `docs/brand/guides/`, with the PowerShell command to export them again with Chrome
+- Brand tokens `--byoc-line` (outline of fields and controls), `--byoc-focus` (Sun, or Violet inside `.byoc-light`) and `--byoc-dark-success`, `--byoc-dark-error`, `--byoc-dark-info` for light backgrounds
 
 ### Changed
 
@@ -67,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The console runs a game from its manifest: the iframe loads the `entry` page and only gets the sandbox permissions the manifest lists; the preview page (`/dev/game-host`) lists the games of the catalog and the folders left out
 - Render serves `/games/*` with `Access-Control-Allow-Origin: *` and redeploys the console when `games/`, `packages/sdk/` or `packages/ui/` change
 - Phones get their own layout through `controller:layout` (or `null` for the waiting screen) instead of the game's single layout in `game:started`; the demo game's layout also goes through the server's layout store, so its inputs are checked like a real game's
+- Art direction 1.1: Night 3 is kept for hover backgrounds and separators, the secondary button has a Lilac outline, links are always underlined, the logo intro can be skipped, and the Sounds switch is on the waiting screen; contrast ratios in the brand documentation are rounded down; the style guide and the identity guide PDFs show version 1.1
 - Layouts may use every component of ADR 0005 §5 (`choice`, `text`, `touch`, `draw`, `motion`, `list`, `image`, `timer` too); the phone draws `label`, `button`, `dpad` and `joystick` for now
 
 ### Fixed
@@ -75,5 +79,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A phone stays in the room when a game stops: it shows the waiting screen instead of the join form (which made it join a second time)
 - Simulated controllers are numbered 1, 2, 3… and reuse the number of a removed one, instead of jumping by two
 - Players already in the room now receive the game's controller when the game starts, not only players who join afterwards
+- The art direction failed WCAG 2.2 AA on seven points (outlines in Night 3, Sun focus on light backgrounds, links marked by colour only, intro and ambience without a way to stop them, no state colours for light backgrounds, Error text on Night 3): the controller's pseudo field now has a visible outline, links are underlined in the console and the controller, and the sensory kit's switch and secondary buttons are visible
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main

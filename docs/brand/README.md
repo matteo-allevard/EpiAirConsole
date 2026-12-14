@@ -4,6 +4,20 @@ The identity of Byoc: name, logo, colours, typography, sounds, motion and vibrat
 
 **Try everything:** open [`kit/byoc-sensory-kit.html`](kit/byoc-sensory-kit.html) in a browser to hear the sounds and see the loaders and transitions.
 
+### PDF guides
+
+The two PDFs are exported from their HTML sources in [`guides/`](guides/): `style-guide.html`, `identity-guide.html` and the shared `guides.css`, which reads the brand tokens. The pictures of the logo intro and the beacon are in `guides/img/`. After a change, export them again with Chrome (fonts come from Google Fonts, so stay online):
+
+```powershell
+$chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+& $chrome --headless --no-pdf-header-footer --virtual-time-budget=10000 --print-to-pdf="$PWD\docs\brand\byoc-style-guide.pdf" "$PWD\docs\brand\guides\style-guide.html" | Out-Null
+& $chrome --headless --no-pdf-header-footer --virtual-time-budget=10000 --print-to-pdf="$PWD\docs\brand\byoc-identity-guide.pdf" "$PWD\docs\brand\guides\identity-guide.html" | Out-Null
+```
+
+Run it from the root of the repository; `| Out-Null` makes PowerShell wait for Chrome to finish. Each page is a fixed A4 sheet: check that the style guide still has 2 pages and the identity guide 10.
+
+**Accessibility:** this art direction (version 1.1) meets WCAG 2.2 level AA and the RGAA for everything it decides. [`accessibility.md`](accessibility.md) explains why, criterion by criterion, and lists the rules every screen follows. Both PDF guides show version 1.1.
+
 ## Name and concept
 
 **Byoc** stands for *Bring Your Own Controller*: everyone brings their own controller, their phone. The logo turns the Y into a lighthouse, the light that gathers everyone in front of the same screen: the tower is the stem, the lamp is the fork, the two beams are the arms.
@@ -29,27 +43,31 @@ The letters are converted to outlines: the SVG files need no font. PNG versions 
 
 ## Colours
 
-Night violet theme: dark backgrounds for the TV, Sun yellow for the action. Ratios are measured against Night (dark mode) or Paper (light variant). WCAG 2.2 AA asks for 4.5:1 for body text and 3:1 for large text and interface elements.
+Night violet theme: dark backgrounds for the TV, Sun yellow for the action. Ratios are measured against Night (dark mode) or Paper (light variant), rounded down. The project asks for 4.5:1 for all text, and 3:1 for the outlines of controls and for graphics; the [contrast table](accessibility.md#contrast-table) gives every allowed pair, and a test checks them.
 
 | Name | Hex | Token | Use | Ratio |
 | --- | --- | --- | --- | --- |
 | Night | `#1B1530` | `--byoc-night` | Main background | — |
 | Night 2 | `#2A2148` | `--byoc-night-2` | Cards, controller | — |
-| Night 3 | `#3A2F5E` | `--byoc-night-3` | Borders, hover. Never for text | — |
+| Night 3 | `#3A2F5E` | `--byoc-night-3` | Hover backgrounds, decorative separators. Never for text, never for the outline of a control | — |
+| Line | `#8578B5` | `--byoc-line` | Outline of fields and controls | 4.4:1 (3.7:1 on Night 2) |
 | Mist | `#F5F1FF` | `--byoc-mist` | Main text | 15.8:1 |
 | Mist 2 | `#A89FC4` | `--byoc-mist-2` | Secondary text | 7.0:1 |
-| Sun | `#FFD23F` | `--byoc-sun` | Primary action, logo | 12.2:1 |
-| Lilac | `#B9A3F0` | `--byoc-lilac` | Secondary, labels, lighthouse tower | 8.0:1 |
-| Ember | `#FF8A5B` | `--byoc-ember` | Occasional accent | 7.6:1 |
+| Sun | `#FFD23F` | `--byoc-sun` | Primary action, logo, keyboard focus | 12.1:1 |
+| Lilac | `#B9A3F0` | `--byoc-lilac` | Secondary, labels, lighthouse tower | 7.9:1 |
+| Ember | `#FF8A5B` | `--byoc-ember` | Occasional accent | 7.5:1 |
 | Success | `#3DDC97` | `--byoc-success` | Victory, connected | 9.9:1 |
-| Error | `#FF6B7A` | `--byoc-error` | Eliminated, failure | 6.4:1 |
-| Info | `#7CC4FF` | `--byoc-info` | Developer mode, latency | 9.4:1 |
+| Error | `#FF6B7A` | `--byoc-error` | Eliminated, failure | 6.3:1 |
+| Info | `#7CC4FF` | `--byoc-info` | Developer mode, latency | 9.3:1 |
 | Paper | `#FBF9FF` | `--byoc-paper` | Light variant background | — |
-| Ink | `#1B1530` | `--byoc-ink` | Text on Paper | 16.8:1 |
-| Violet | `#5B3FC4` | `--byoc-violet` | Titles and links on Paper | 6.8:1 |
-| Dark sun | `#8A6A00` | `--byoc-dark-sun` | Readable yellow on Paper | 4.9:1 |
+| Ink | `#1B1530` | `--byoc-ink` | Text on Paper | 16.7:1 |
+| Violet | `#5B3FC4` | `--byoc-violet` | Titles, links and keyboard focus on Paper | 6.8:1 |
+| Dark sun | `#8A6A00` | `--byoc-dark-sun` | Readable yellow on Paper | 4.8:1 |
+| Dark success | `#1E7A4E` | `--byoc-dark-success` | Success on Paper | 5.0:1 |
+| Dark error | `#C42A3E` | `--byoc-dark-error` | Error on Paper | 5.3:1 |
+| Dark info | `#1A6BAA` | `--byoc-dark-info` | Info on Paper | 5.3:1 |
 
-Sun yellow on white is only 1.4:1: on light backgrounds, use Dark sun.
+Sun yellow on Paper is only 1.3:1: on light backgrounds, use Dark sun for text and Violet for the focus (`.byoc-light` switches `--byoc-focus` to Violet). On Night 3, write only in Mist or Sun.
 
 ### Player colours and notes
 
@@ -66,7 +84,7 @@ Colour never carries information alone: each player keeps their number and nickn
 | 7 | `#9B8CFF` | `--byoc-player-7` | C6 |
 | 8 | `#F25C78` | `--byoc-player-8` | E♭6 |
 
-All eight are above 5.5:1 on Night.
+All eight reach 5.4:1 at least on Night and 4.6:1 on Night 2, and the player number is written in Night on their colour (5.4:1 at least).
 
 ## Typography
 
@@ -83,9 +101,12 @@ All eight are above 5.5:1 on Night.
 ## Components
 
 - **Primary button:** Sun background, Night text, one per screen. Sound: `confirm`.
-- **Secondary button:** Night 2 background, Night 3 outline. Sound: `click`.
-- **Keyboard focus:** 3 px Sun outline with a 3 px offset, always visible.
-- **Shape:** 12 px radius for buttons, 20 px for cards. Controller touch targets: 44 × 44 px minimum.
+- **Secondary button:** transparent or Night 2 background, 2 px Lilac outline, Mist text, Night 3 background on hover. Sound: `click`.
+- **Field:** Night 2 background, 2 px Line outline, Mist text, a visible label above it.
+- **Link:** Lilac (Violet on Paper), always underlined.
+- **Keyboard focus:** 3 px outline in `--byoc-focus` (Sun, or Violet on Paper) with a 3 px offset, always visible.
+- **Shape:** 12 px radius for buttons, 20 px for cards. Touch targets: 44 × 44 px on the controller, 24 × 24 px at least on the console.
+- **Dragging:** a joystick or a drawing area always comes with a control that works without dragging (d-pad, buttons).
 
 ## Motion
 
@@ -106,9 +127,13 @@ All eight are above 5.5:1 on Night.
 
 **Reduced motion:** when the device asks for it, the beam stops, the lamp breathes and transitions become 240 ms fades.
 
+**Loops:** the beacon, the glint and the skeleton only run while nothing else can be done. Anything else that moves for more than 5 s can be paused. Nothing flashes.
+
 ## Logo intro
 
 The intro opens the console: the light rises in the tower, the lamp turns on, the 3D beam spirals upward and lights each letter as it passes, then splits in two to form the Y, over a held E♭ foghorn. About 7 s. Preview: [`animation/logo-intro.html`](animation/logo-intro.html) (and `byoc-logo-intro.mp4`). With reduced motion, the logo is shown directly.
+
+The intro can always be skipped: a **Skip** button comes first in the focus order, and any key or tap also skips it. Its jingle only plays after a user gesture and follows the Sounds switch.
 
 ## Sounds
 
@@ -147,7 +172,8 @@ Vibrations work on Android browsers. iPhone does not allow them on the web, so s
 
 ## Usage rules
 
-- **Always optional:** a Sounds switch and a volume slider in the options of the console and the controller. Default volume: 60%.
+- **Always optional:** a Sounds switch and a volume slider in the options of the console and the controller. Default volume: 60%. On the waiting screen, where the ambience plays, the switch comes before the rest of the content.
+- **After a gesture:** no sound plays before the first click or touch.
 - **Never alone:** a sound or a vibration never carries information on its own; there is always a visual equivalent, and informative sounds are captioned.
 - **Short and soft:** interface sounds last under 400 ms.
 - **No hover sound by default.**

@@ -51,16 +51,18 @@ p {
   margin: 0;
 }
 
+/* Always underlined: Lilac is only 2:1 against Mist, so colour alone would not tell a link apart. */
 a {
   color: var(--byoc-lilac);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 :focus-visible {
-  outline: 3px solid var(--byoc-sun);
+  outline: 3px solid var(--byoc-focus);
   outline-offset: 3px;
   border-radius: var(--byoc-radius-button);
 }
