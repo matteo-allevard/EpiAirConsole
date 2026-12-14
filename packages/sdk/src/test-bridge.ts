@@ -1,4 +1,9 @@
-import type { ConsoleToGameMessage, GamePlayer, GameToConsoleMessage } from "@byoc/protocol";
+import type {
+  ConsoleToGameMessage,
+  GamePlayer,
+  GameToConsoleMessage,
+  PlayerInput,
+} from "@byoc/protocol";
 import type { Bridge } from "./bridge";
 
 /** In-memory bridge for the SDK's own tests: records what the game sends, lets the test play the console. */
@@ -26,5 +31,6 @@ export function createTestBridge() {
     listeners: () => handlers.size,
     welcome: (players: GamePlayer[]) => deliver({ type: "welcome", payload: { players } }),
     players: (players: GamePlayer[]) => deliver({ type: "players", payload: { players } }),
+    input: (input: PlayerInput) => deliver({ type: "input", payload: input }),
   };
 }

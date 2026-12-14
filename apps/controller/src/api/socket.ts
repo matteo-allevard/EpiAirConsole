@@ -48,6 +48,7 @@ export function joinRoom(
   });
 }
 
+/** Sends one action. The server checks it against this player's layout. */
 export function sendInput(componentId: string, value: ControllerInputValue): void {
   // sentAt lets the developer mode measure the latency from the press to the console.
   const payload: PlayerInputPayload = { componentId, value, sentAt: Date.now() };

@@ -30,7 +30,7 @@ BYOC/
 │ ├── src/
 │ │ ├── http/
 │ │ ├── rooms/
-│ │ ├── games/ # (planned) Game relay: routing, input validation, current layouts
+│ │ ├── games/ # Game relay: each player's current layout (input checks in protocol)
 │ │ └── index.ts
 │ ├── package.json
 │ └── tsconfig.json
@@ -39,6 +39,7 @@ BYOC/
 │ │ ├── index.ts # Entry point: re-exports every file
 │ │ ├── rooms.ts # Rooms and players
 │ │ ├── game.ts # Messages between the console and a game
+│ │ ├── controller.ts # Controller layouts, player inputs and their checks
 │ │ ├── manifest.ts # Game manifest schema and validator
 │ │ ├── package.json
 │ │ └── tsconfig.json

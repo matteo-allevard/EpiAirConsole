@@ -16,8 +16,8 @@ A game describes each phone's controller as a JSON **layout** ([ADR 0005](../adr
 | `ControllerButton` | Momentary button: `{ pressed: true }` on touch, `{ pressed: false }` on release |
 | `ControllerDpad` | Directional pad: `{ direction }` while held, `{ direction: null }` on release; the finger can slide between directions |
 | `ControllerJoystick` | Analog stick: `{ x, y }` in [-1, 1], y = -1 is up; at most 30 messages per second, only when the value changes; `{ x: 0, y: 0 }` sent at once on release |
-| `validateControllerLayout` | Lists the problems of a layout sent by a game (missing id or label, duplicate id, unknown type) |
-| `validateControllerInput` | Checks a value from a phone against the component it targets; disabled, hidden and display-only components accept nothing |
+| `parseLayout` | Lists every problem of a layout sent by a game (missing id or label, duplicate id, unknown type or field, bad value) |
+| `checkInput` | Checks a value from a phone against the player's layout; disabled, hidden and display-only components accept nothing, and the reason of a refusal is returned |
 
 Every control works with touch, a keyboard and a screen reader:
 
@@ -27,6 +27,14 @@ Every control works with touch, a keyboard and a screen reader:
 - Touch targets are at least 44 × 44 px and sizes are in `rem`, so they grow with the phone's text size.
 
 To try every component on a phone without starting a game, run `npm run dev:host` and open `http://<your-ip>:5174/demo.html`. The page logs each input and shows the number of messages per second.
+
+### Getting a layout and sending inputs
+
+The game gives each player a layout with `setController` (see the [SDK reference](../game-dev/sdk-reference.md#controller-layouts)). The server keeps the layout of each player and sends it to that phone only, with `controller:layout`; `null` sends the phone back to the waiting screen. A new layout replaces the previous one. The phone listens before it joins the room, because the server may send a layout as soon as the player is in.
+
+The phone sends each action with `player:input { componentId, value, sentAt }`. The server checks it against the layout it sent to that phone, logs and drops it when it does not match, and passes it on to the console otherwise. `sentAt` only serves the latency of the [developer mode](dev-mode.md); the game receives `{ playerId, component, value }`.
+
+The phone draws `label`, `button`, `dpad` and `joystick` today (`CONTROLLER_COMPONENT_TYPES`). A layout may already use the other components of ADR 0005 §5: the server accepts them, but the phone does not show them until their own stories (E6).
 
 *Still to write: switching controller during a game (E6-05).*
 
