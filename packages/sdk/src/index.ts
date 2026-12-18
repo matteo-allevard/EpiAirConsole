@@ -7,6 +7,11 @@ export { SDK_VERSION } from "./version";
 export type {
   ConsoleToGameMessage,
   GameToConsoleMessage,
+  // Per-player feedback (E7-06bis).
+  FeedbackSpec,
+  QteFeedback,
+  SoundSpec,
+  Waveform,
   // Controller layouts and inputs (ADR 0005 §5).
   ButtonComponent,
   ChoiceComponent,

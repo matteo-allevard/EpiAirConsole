@@ -41,7 +41,10 @@ describe("buildCatalog", () => {
     });
     const echo = manifestOf("echo", { name: "ECHO" });
     expect(buildCatalog([folderOf(pyramid), folderOf(echo)], options)).toEqual({
-      games: [echo, pyramid],
+      games: [
+        { ...echo, preview: null },
+        { ...pyramid, preview: null },
+      ],
       rejected: [],
     });
   });

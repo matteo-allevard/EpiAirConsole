@@ -1,8 +1,3 @@
-/**
- * ECHO: The Food Chain — pure rules types.
- * No DOM, no SDK, no network. Testable with Vitest only.
- */
-
 export type Role = "prey" | "predator";
 
 export interface Vec2 {
@@ -17,7 +12,7 @@ export interface Entity {
   velocity: Vec2;
   lives: number;
   alive: boolean;
-  currentGamma?: number; // prey only, degrees -90..90
+  currentGamma: number;
 }
 
 export interface Objective {
@@ -31,43 +26,10 @@ export interface Objective {
   progressMs: number;
 }
 
-export interface GameConfig {
-  arenaRadius: number;
-  preySpeed: number;
-  predatorSpeed: number;
-  lungeRange: number;
-  lungeCooldownMs: number;
-  whisperCooldownMs: number;
-  objectiveRadius: number;
-  objectiveCount: number;
-  qteHoldMs: number;
-  qteToleranceDeg: number;
-  qteColdDeg: number;
-  alarmAfterMs: number;
-  roundDurationMs: number;
-}
-
-export const DEFAULT_CONFIG: GameConfig = {
-  arenaRadius: 50,
-  preySpeed: 15,
-  predatorSpeed: 9,
-  lungeRange: 7,
-  lungeCooldownMs: 3000,
-  whisperCooldownMs: 8000,
-  objectiveRadius: 6,
-  objectiveCount: 3,
-  qteHoldMs: 4000,
-  qteToleranceDeg: 5,
-  qteColdDeg: 30,
-  alarmAfterMs: 10000,
-  roundDurationMs: 120_000,
-};
-
-export interface Input {
-  kind: "move" | "ping" | "lunge" | "whisper" | "tilt";
-  playerId: string;
-  value: { dx?: number; dy?: number; gamma?: number };
-  at: number;
+export interface PingMark {
+  x: number;
+  y: number;
+  ageMs: number;
 }
 
 export interface Sound {
@@ -88,24 +50,84 @@ export interface Feedback {
   haptic?: Haptic;
 }
 
-export type GamePhase = "waiting" | "playing" | "ended";
+export interface QteState {
+  playerId: string;
+  objectiveId: string;
+  hotness: number;
+  progress: number;
+}
 
 export interface GameState {
-  phase: GamePhase;
+  phase: "playing" | "ended";
   elapsedMs: number;
+  roundDurationMs: number;
   entities: Record<string, Entity>;
   objectives: Objective[];
+  pings: PingMark[];
   feedback: Feedback[];
   winner: Role | "draw" | null;
   cooldowns: Record<string, { lunge: number; whisper: number }>;
+  qte: QteState[];
 }
 
-export interface PingResult {
-  from: string;
-  kind: "wall" | "objective" | "prey" | "predator";
-  targetId?: string;
-  distance: number;
-  pan: number;
-  pitchShift: number;
-  delayMs: number;
+export interface Input {
+  kind: "move" | "ping" | "lunge" | "whisper" | "tilt";
+  playerId: string;
+  value: { dx?: number; dy?: number; gamma?: number };
 }
+
+export interface GameConfig {
+  arenaRadius: number;
+  preySpeed: number;
+  predatorSpeed: number;
+  lungeRange: number;
+  lungeCooldownMs: number;
+  whisperCooldownMs: number;
+  preyLives: number;
+  predatorLives: number;
+  objectiveCount: number;
+  objectiveRadius: number;
+  qteHoldMs: number;
+  qteHotDeg: number;
+  qteColdDeg: number;
+  alarmAfterMs: number;
+  alarmIntervalMs: number;
+  pingMaxWall: number;
+  pingMaxObjective: number;
+  pingMaxPrey: number;
+  pingMaxPredator: number;
+  pingBroadcastRadius: number;
+  pingLifetimeMs: number;
+  growlRadius: number;
+  growlMinVolume: number;
+  hapticRadius: number;
+  roundDurationMs: number;
+}
+
+export const DEFAULT_CONFIG: GameConfig = {
+  arenaRadius: 50,
+  preySpeed: 14,
+  predatorSpeed: 10,
+  lungeRange: 7,
+  lungeCooldownMs: 3000,
+  whisperCooldownMs: 8000,
+  preyLives: 1,
+  predatorLives: 3,
+  objectiveCount: 3,
+  objectiveRadius: 6,
+  qteHoldMs: 5000,
+  qteHotDeg: 5,
+  qteColdDeg: 30,
+  alarmAfterMs: 10000,
+  alarmIntervalMs: 500,
+  pingMaxWall: 45,
+  pingMaxObjective: 70,
+  pingMaxPrey: 60,
+  pingMaxPredator: 80,
+  pingBroadcastRadius: 100,
+  pingLifetimeMs: 1500,
+  growlRadius: 10,
+  growlMinVolume: 0.3,
+  hapticRadius: 4,
+  roundDurationMs: 120_000,
+};

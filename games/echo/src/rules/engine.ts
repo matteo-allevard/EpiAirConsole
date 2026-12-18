@@ -1,48 +1,45 @@
-/**
- * ECHO: The Food Chain — pure game rules.
- * No DOM, no SDK, no network. Deterministic when a seeded RNG is injected.
- */
 import {
   DEFAULT_CONFIG,
+  type Entity,
+  type Feedback,
   type GameConfig,
   type GameState,
-  type Entity,
-  type Objective,
   type Input,
-  type Feedback,
-  type PingResult,
+  type Objective,
+  type QteState,
   type Vec2,
 } from "./types";
-
-const WALL_PING_MAX = 45;
-const OBJECTIVE_PING_MAX = 70;
-const ENTITY_PING_MAX = 80;
-const ALARM_INTERVAL_MS = 500;
 
 function dist(a: Vec2, b: Vec2): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function panFor(from: Vec2, to: Vec2): number {
+function panFrom(from: Vec2, to: Vec2): number {
   const d = dist(from, to);
   if (d < 0.01) return 0;
   return Math.max(-1, Math.min(1, (to.x - from.x) / d));
 }
 
-function pitchShiftFor(from: Vec2, to: Vec2): number {
+function pitchShiftFrom(from: Vec2, to: Vec2): number {
   const d = dist(from, to);
   if (d < 0.01) return 0;
   return -((to.y - from.y) / d) * 0.25;
 }
 
-function delayFor(from: Vec2, to: Vec2): number {
+function delayMsFrom(from: Vec2, to: Vec2): number {
   return Math.round(dist(from, to) / 0.34);
 }
 
+function volumeBrightness(d: number, maxD: number): { volume: number; brightness: number } {
+  if (d >= maxD) return { volume: 0, brightness: 0 };
+  const closeness = 1 - d / maxD;
+  return { volume: closeness ** 2.5 * 0.9, brightness: closeness };
+}
+
 export class EchoEngine {
-  private state: GameState;
   private config: GameConfig;
   private rng: () => number;
+  private state: GameState;
   private pendingInputs: Input[] = [];
   private lastAlarmAt = new Map<string, number>();
 
@@ -73,6 +70,22 @@ export class EchoEngine {
     return fb;
   }
 
+  onPlayerLeave(playerId: string): void {
+    const entity = this.state.entities[playerId];
+    if (!entity) return;
+    entity.alive = false;
+    entity.lives = 0;
+    entity.velocity.x = 0;
+    entity.velocity.y = 0;
+    for (const obj of this.state.objectives) {
+      if (obj.occupantId === playerId) {
+        obj.occupantId = null;
+        obj.occupantSince = null;
+        obj.progressMs = 0;
+      }
+    }
+  }
+
   tick(dtMs: number): GameState {
     if (this.state.phase !== "playing") return this.state;
 
@@ -83,8 +96,9 @@ export class EchoEngine {
 
     this.updateMovement(dtMs);
     this.updateCooldowns(dtMs);
+    this.updatePings(dtMs);
+    this.emitProximityGrowl();
     this.updateObjectives(dtMs);
-    this.updateAlarms();
     this.checkEndConditions();
 
     return this.state;
@@ -92,7 +106,7 @@ export class EchoEngine {
 
   private createInitialState(playerIds: string[]): GameState {
     const shuffled = [...playerIds].sort(() => this.rng() - 0.5);
-    const predatorId = shuffled[0];
+    const predatorId = shuffled[0]!;
     const preyIds = shuffled.slice(1);
 
     const entities: Record<string, Entity> = {};
@@ -101,10 +115,10 @@ export class EchoEngine {
       role: "predator",
       position: { x: 0, y: 0 },
       velocity: { x: 0, y: 0 },
-      lives: 3,
+      lives: this.config.predatorLives,
       alive: true,
+      currentGamma: 0,
     };
-
     for (const pid of preyIds) {
       const angle = this.rng() * 2 * Math.PI;
       const r = 10 + this.rng() * (this.config.arenaRadius - 20);
@@ -113,26 +127,35 @@ export class EchoEngine {
         role: "prey",
         position: { x: Math.cos(angle) * r, y: Math.sin(angle) * r },
         velocity: { x: 0, y: 0 },
-        lives: 1,
+        lives: this.config.preyLives,
         alive: true,
         currentGamma: 0,
       };
     }
 
     const objectives: Objective[] = [];
-    for (let i = 0; i < this.config.objectiveCount; i++) {
+    const placed: Vec2[] = [];
+    for (
+      let attempt = 0;
+      attempt < 200 && objectives.length < this.config.objectiveCount;
+      attempt++
+    ) {
       const angle = this.rng() * 2 * Math.PI;
       const r = 18 + this.rng() * (this.config.arenaRadius - 36);
-      objectives.push({
-        id: `obj-${i}`,
-        position: { x: Math.cos(angle) * r, y: Math.sin(angle) * r },
-        radius: this.config.objectiveRadius,
-        targetAngle: this.rng() * 120 - 60,
-        completed: false,
-        occupantId: null,
-        occupantSince: null,
-        progressMs: 0,
-      });
+      const pos: Vec2 = { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
+      if (placed.every((p) => dist(p, pos) > 22)) {
+        placed.push(pos);
+        objectives.push({
+          id: `obj-${objectives.length}`,
+          position: pos,
+          radius: this.config.objectiveRadius,
+          targetAngle: this.rng() * 120 - 60,
+          completed: false,
+          occupantId: null,
+          occupantSince: null,
+          progressMs: 0,
+        });
+      }
     }
 
     const cooldowns: Record<string, { lunge: number; whisper: number }> = {};
@@ -141,11 +164,14 @@ export class EchoEngine {
     return {
       phase: "playing",
       elapsedMs: 0,
+      roundDurationMs: this.config.roundDurationMs,
       entities,
       objectives,
+      pings: [],
       feedback: [],
       winner: null,
       cooldowns,
+      qte: [],
     };
   }
 
@@ -186,96 +212,192 @@ export class EchoEngine {
   }
 
   private handlePing(entity: Entity): void {
-    const result = this.computePing(entity);
-    if (result) {
-      const soundId =
-        result.kind === "wall"
-          ? "echo_wall"
-          : result.kind === "objective"
-            ? "echo_objective"
-            : result.kind === "prey"
-              ? "echo_prey"
-              : "echo_predator";
+    this.state.pings.push({
+      x: entity.position.x,
+      y: entity.position.y,
+      ageMs: 0,
+    });
 
-      this.state.feedback.push({
-        playerId: entity.id,
-        sound: {
-          id: soundId,
-          pan: result.pan,
-          volume: 0.8,
-          pitchShift: result.pitchShift,
-          delayMs: result.delayMs,
-        },
-      });
+    if (entity.role === "prey") {
+      // Broadcast to other preys
+      for (const other of Object.values(this.state.entities)) {
+        if (other.id === entity.id || other.role !== "prey" || !other.alive) continue;
+        const d = dist(other.position, entity.position);
+        if (d >= this.config.pingBroadcastRadius) continue;
+        this.state.feedback.push({
+          playerId: other.id,
+          sound: {
+            id: "prey_ping",
+            pan: panFrom(other.position, entity.position),
+            volume: Math.max(0.15, 1 - d / this.config.pingBroadcastRadius),
+            pitchShift: pitchShiftFrom(other.position, entity.position),
+          },
+        });
+      }
+      // Broadcast to predator
+      const predator = this.predator();
+      if (predator && predator.alive) {
+        const d = dist(predator.position, entity.position);
+        if (d < this.config.pingBroadcastRadius) {
+          const { volume } = volumeBrightness(d, this.config.pingBroadcastRadius);
+          this.state.feedback.push({
+            playerId: predator.id,
+            sound: {
+              id: "prey_ping",
+              pan: panFrom(predator.position, entity.position),
+              volume: 0.2 + volume * 0.5,
+              pitchShift: pitchShiftFrom(predator.position, entity.position),
+            },
+          });
+        }
+      }
+      // Private echo
+      const target = this.nearestPingTarget(entity);
+      if (target) {
+        this.state.feedback.push({
+          playerId: entity.id,
+          sound: {
+            id: target.soundId,
+            pan: target.pan,
+            volume: target.volume,
+            pitchShift: target.pitchShift,
+            delayMs: target.delayMs,
+          },
+        });
+      }
+    } else {
+      // Predator: broadcast to preys
+      for (const prey of Object.values(this.state.entities)) {
+        if (prey.role !== "prey" || !prey.alive) continue;
+        const d = dist(prey.position, entity.position);
+        if (d >= this.config.pingBroadcastRadius) continue;
+        this.state.feedback.push({
+          playerId: prey.id,
+          sound: {
+            id: "predator_ping",
+            pan: panFrom(prey.position, entity.position),
+            volume: Math.max(0.15, 1 - d / this.config.pingBroadcastRadius),
+            pitchShift: pitchShiftFrom(prey.position, entity.position),
+          },
+        });
+      }
+      // Private echo: nearest wall
+      const dCenter = Math.hypot(entity.position.x, entity.position.y);
+      if (dCenter > 0.5) {
+        const wallDist = this.config.arenaRadius - dCenter;
+        if (wallDist < this.config.pingMaxWall) {
+          const { volume } = volumeBrightness(wallDist, this.config.pingMaxWall);
+          this.state.feedback.push({
+            playerId: entity.id,
+            sound: {
+              id: "wall",
+              pan: entity.position.x / dCenter,
+              volume,
+              pitchShift: -(entity.position.y / dCenter) * 0.25,
+              delayMs: Math.round(wallDist / 0.34),
+            },
+          });
+        }
+      }
     }
-    this.broadcastPing(entity);
   }
 
-  private computePing(entity: Entity): PingResult | null {
-    type Cand = { kind: PingResult["kind"]; targetId?: string; distance: number; to: Vec2 };
-    const cands: Cand[] = [];
+  private nearestPingTarget(entity: Entity): {
+    soundId: string;
+    pan: number;
+    volume: number;
+    pitchShift: number;
+    delayMs: number;
+  } | null {
+    type Cand = {
+      kind: "wall" | "objective" | "prey" | "predator";
+      distance: number;
+      pan: number;
+      pitchShift: number;
+      volume: number;
+      delayMs: number;
+    };
+    const candidates: Cand[] = [];
 
-    const centerDist = Math.hypot(entity.position.x, entity.position.y);
-    const wallDist = this.config.arenaRadius - centerDist;
-    if (wallDist > 0 && wallDist < WALL_PING_MAX) {
-      const nx = centerDist > 0.01 ? entity.position.x / centerDist : 1;
-      const ny = centerDist > 0.01 ? entity.position.y / centerDist : 0;
-      cands.push({
+    // Wall
+    const dCenter = Math.hypot(entity.position.x, entity.position.y);
+    const wallDist = this.config.arenaRadius - dCenter;
+    if (wallDist > 0 && wallDist < this.config.pingMaxWall && dCenter > 0.5) {
+      const { volume } = volumeBrightness(wallDist, this.config.pingMaxWall);
+      candidates.push({
         kind: "wall",
         distance: wallDist,
-        to: { x: entity.position.x + nx * wallDist, y: entity.position.y + ny * wallDist },
+        pan: entity.position.x / dCenter,
+        pitchShift: -(entity.position.y / dCenter) * 0.25,
+        volume,
+        delayMs: Math.round(wallDist / 0.34),
       });
     }
-
+    // Objectives
     for (const obj of this.state.objectives) {
       if (obj.completed) continue;
       const d = dist(entity.position, obj.position);
-      if (d < OBJECTIVE_PING_MAX)
-        cands.push({ kind: "objective", targetId: obj.id, distance: d, to: obj.position });
-    }
-
-    for (const other of Object.values(this.state.entities)) {
-      if (other.id === entity.id || !other.alive) continue;
-      const d = dist(entity.position, other.position);
-      if (d < ENTITY_PING_MAX)
-        cands.push({
-          kind: other.role === "predator" ? "predator" : "prey",
-          targetId: other.id,
+      if (d < this.config.pingMaxObjective) {
+        const { volume } = volumeBrightness(d, this.config.pingMaxObjective);
+        candidates.push({
+          kind: "objective",
           distance: d,
-          to: other.position,
+          pan: panFrom(entity.position, obj.position),
+          pitchShift: pitchShiftFrom(entity.position, obj.position),
+          volume,
+          delayMs: delayMsFrom(entity.position, obj.position),
         });
+      }
     }
-
-    if (cands.length === 0) return null;
-    cands.sort((a, b) => a.distance - b.distance);
-    const nearest = cands[0];
-
-    return {
-      from: entity.id,
-      kind: nearest.kind,
-      targetId: nearest.targetId,
-      distance: nearest.distance,
-      pan: panFor(entity.position, nearest.to),
-      pitchShift: pitchShiftFor(entity.position, nearest.to),
-      delayMs: delayFor(entity.position, nearest.to),
-    };
-  }
-
-  private broadcastPing(pinger: Entity): void {
-    const soundId = pinger.role === "predator" ? "growl" : "ping";
+    // Predator
+    const predator = this.predator();
+    if (predator && predator.alive && predator.id !== entity.id) {
+      const d = dist(entity.position, predator.position);
+      if (d < this.config.pingMaxPredator) {
+        const { volume } = volumeBrightness(d, this.config.pingMaxPredator);
+        candidates.push({
+          kind: "predator",
+          distance: d,
+          pan: panFrom(entity.position, predator.position),
+          pitchShift: pitchShiftFrom(entity.position, predator.position),
+          volume,
+          delayMs: delayMsFrom(entity.position, predator.position),
+        });
+      }
+    }
+    // Other preys
     for (const other of Object.values(this.state.entities)) {
-      if (other.id === pinger.id || !other.alive) continue;
-      const d = dist(other.position, pinger.position);
-      if (d > 100) continue;
-      this.state.feedback.push({
-        playerId: other.id,
-        sound: {
-          id: soundId,
-          pan: panFor(other.position, pinger.position),
-          volume: Math.max(0.2, 1 - d / 100),
-        },
-      });
+      if (other.id === entity.id || other.role !== "prey" || !other.alive) continue;
+      const d = dist(entity.position, other.position);
+      if (d < this.config.pingMaxPrey) {
+        const { volume } = volumeBrightness(d, this.config.pingMaxPrey);
+        candidates.push({
+          kind: "prey",
+          distance: d,
+          pan: panFrom(entity.position, other.position),
+          pitchShift: pitchShiftFrom(entity.position, other.position),
+          volume,
+          delayMs: delayMsFrom(entity.position, other.position),
+        });
+      }
     }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a.distance - b.distance);
+    const n = candidates[0]!;
+    const soundId = {
+      wall: "wall",
+      objective: "objective",
+      prey: "echo_prey",
+      predator: "echo_predator",
+    }[n.kind];
+    return {
+      soundId,
+      pan: n.pan,
+      volume: n.volume,
+      pitchShift: n.pitchShift,
+      delayMs: n.delayMs,
+    };
   }
 
   private handleLunge(predator: Entity): void {
@@ -298,10 +420,9 @@ export class EchoEngine {
         });
       }
     }
-
     this.state.feedback.push({
       playerId: predator.id,
-      haptic: { pattern: hit ? [200, 50, 400] : [40] },
+      haptic: { pattern: hit ? [500] : [80, 80] },
     });
   }
 
@@ -311,12 +432,18 @@ export class EchoEngine {
     if (!cd || cd.whisper > 0) return;
     cd.whisper = this.config.whisperCooldownMs;
 
-    const pan = this.rng() * 2 - 1;
+    const pan = Math.round((this.rng() * 2 - 1) * 100) / 100;
+    const pitchShift = Math.round((this.rng() * 0.4 - 0.2) * 100) / 100;
     for (const prey of Object.values(this.state.entities)) {
       if (prey.role !== "prey" || !prey.alive) continue;
       this.state.feedback.push({
         playerId: prey.id,
-        sound: { id: "whisper", pan, volume: 0.7 },
+        sound: {
+          id: "whisper",
+          pan,
+          volume: 0.7,
+          pitchShift,
+        },
       });
     }
   }
@@ -330,8 +457,9 @@ export class EchoEngine {
       e.position.y += e.velocity.y * speed * dt;
 
       const d = Math.hypot(e.position.x, e.position.y);
-      if (d > this.config.arenaRadius - 1) {
-        const k = (this.config.arenaRadius - 1) / d;
+      const limit = this.config.arenaRadius - 2;
+      if (d > limit) {
+        const k = limit / d;
         e.position.x *= k;
         e.position.y *= k;
       }
@@ -345,7 +473,39 @@ export class EchoEngine {
     }
   }
 
+  private updatePings(dtMs: number): void {
+    for (const p of this.state.pings) p.ageMs += dtMs;
+    this.state.pings = this.state.pings.filter((p) => p.ageMs < this.config.pingLifetimeMs);
+  }
+
+  private emitProximityGrowl(): void {
+    const predator = this.predator();
+    if (!predator || !predator.alive) return;
+    for (const prey of Object.values(this.state.entities)) {
+      if (prey.role !== "prey" || !prey.alive) continue;
+      const d = dist(prey.position, predator.position);
+      if (d >= this.config.growlRadius) continue;
+      const volume = Math.max(this.config.growlMinVolume, 1 - d / this.config.growlRadius);
+      this.state.feedback.push({
+        playerId: prey.id,
+        sound: {
+          id: "growl",
+          pan: panFrom(prey.position, predator.position),
+          volume,
+          pitchShift: pitchShiftFrom(prey.position, predator.position),
+        },
+      });
+      if (d < this.config.hapticRadius) {
+        this.state.feedback.push({
+          playerId: prey.id,
+          haptic: { pattern: [60, 40, 60, 40, 60] },
+        });
+      }
+    }
+  }
+
   private updateObjectives(dtMs: number): void {
+    this.state.qte = [];
     for (const obj of this.state.objectives) {
       if (obj.completed) continue;
 
@@ -356,27 +516,40 @@ export class EchoEngine {
         obj.progressMs = 0;
         continue;
       }
-
       if (obj.occupantId !== occupant.id) {
         obj.occupantId = occupant.id;
         obj.occupantSince = this.state.elapsedMs;
         obj.progressMs = 0;
       }
 
-      const diff = Math.abs((occupant.currentGamma ?? 0) - obj.targetAngle);
-      if (diff < this.config.qteToleranceDeg) {
+      const diff = Math.abs(occupant.currentGamma - obj.targetAngle);
+      let hotness = 0;
+      if (diff < this.config.qteHotDeg) {
+        hotness = 1;
         obj.progressMs += dtMs;
+      } else if (diff < this.config.qteColdDeg) {
+        hotness =
+          1 - (diff - this.config.qteHotDeg) / (this.config.qteColdDeg - this.config.qteHotDeg);
       }
+
+      const qte: QteState = {
+        playerId: occupant.id,
+        objectiveId: obj.id,
+        hotness,
+        progress: Math.min(1, obj.progressMs / this.config.qteHoldMs),
+      };
+      this.state.qte.push(qte);
 
       if (obj.progressMs >= this.config.qteHoldMs) {
         obj.completed = true;
         obj.occupantId = null;
         obj.occupantSince = null;
+        // Sound to everyone (objective complete)
         for (const e of Object.values(this.state.entities)) {
           if (e.role === "prey" && e.alive) {
             this.state.feedback.push({
               playerId: e.id,
-              sound: { id: "echo_objective", pan: 0, volume: 1 },
+              sound: { id: "objective", pan: 0, volume: 1 },
             });
           }
         }
@@ -392,49 +565,31 @@ export class EchoEngine {
     return null;
   }
 
-  private updateAlarms(): void {
-    for (const obj of this.state.objectives) {
-      if (obj.completed || !obj.occupantId || obj.occupantSince === null) continue;
-      if (this.state.elapsedMs - obj.occupantSince < this.config.alarmAfterMs) continue;
-
-      const last = this.lastAlarmAt.get(obj.id) ?? 0;
-      if (this.state.elapsedMs - last < ALARM_INTERVAL_MS) continue;
-      this.lastAlarmAt.set(obj.id, this.state.elapsedMs);
-
-      const predator = Object.values(this.state.entities).find(
-        (e) => e.role === "predator" && e.alive
-      );
-      const occupant = this.state.entities[obj.occupantId];
-      if (!predator || !occupant) continue;
-
-      this.state.feedback.push({
-        playerId: predator.id,
-        sound: {
-          id: "alarm",
-          pan: panFor(predator.position, occupant.position),
-          volume: 0.7,
-        },
-      });
-    }
-  }
-
   private checkEndConditions(): void {
     if (this.state.objectives.every((o) => o.completed)) {
       this.state.phase = "ended";
       this.state.winner = "prey";
       return;
     }
-
     const preys = Object.values(this.state.entities).filter((e) => e.role === "prey");
-    if (preys.every((p) => !p.alive)) {
+    if (preys.length > 0 && preys.every((p) => !p.alive)) {
       this.state.phase = "ended";
       this.state.winner = "predator";
       return;
     }
-
+    const predator = this.predator();
+    if (predator && !predator.alive) {
+      this.state.phase = "ended";
+      this.state.winner = "prey";
+      return;
+    }
     if (this.state.elapsedMs >= this.config.roundDurationMs) {
       this.state.phase = "ended";
       this.state.winner = "draw";
     }
+  }
+
+  private predator(): Entity | undefined {
+    return Object.values(this.state.entities).find((e) => e.role === "predator");
   }
 }

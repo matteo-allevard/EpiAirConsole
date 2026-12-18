@@ -1,4 +1,5 @@
 import type { ControllerInputValue, ControllerLayout } from "./controller";
+import type { FeedbackSpec } from "./game";
 
 export interface Player {
   id: string;
@@ -43,6 +44,13 @@ export const EVENTS = {
   PLAYER_INPUT: "player:input",
   /** Console → server: the layout the game gives to some players. */
   CONTROLLER_SET: "controller:set",
+  /** Console → server: a sound / vibration for some players. */
+  FEEDBACK_SET: "feedback:set",
+  /** Server → one phone: a sound / vibration to play. */
+  PLAYER_FEEDBACK: "player:feedback",
+
+  PLAYER_LAYOUT: "player:layout",
+
   /** Server → one phone: the layout to show, or null for the waiting screen. */
   CONTROLLER_LAYOUT: "controller:layout",
   /** Developer mode: the server answers with the same value, to measure the round trip. */
@@ -53,6 +61,12 @@ export interface PlayerJoinPayload {
   code: string;
   pseudo: string;
   avatar: string;
+}
+
+export interface SetControllerPayload {
+  code: string;
+  playerIds: string[];
+  layout: ControllerLayout;
 }
 
 export type PlayerJoinResponse =
@@ -85,3 +99,11 @@ export interface ControllerSetPayload {
 
 export type ControllerSetResponse =
   { ok: true; playerIds: string[] } | { ok: false; error: string };
+
+/** Console → server. Sound / vibration to play on the phones of `playerIds`. */
+export interface FeedbackSetPayload {
+  playerIds: string[];
+  feedback: FeedbackSpec;
+}
+
+export type FeedbackSetResponse = { ok: true; playerIds: string[] } | { ok: false; error: string };

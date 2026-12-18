@@ -9,6 +9,8 @@ import {
   type ControllerLayout,
   type ControllerSetPayload,
   type ControllerSetResponse,
+  type FeedbackSetPayload,
+  type FeedbackSetResponse,
   type PlayerInputEvent,
   type PlayerInputPayload,
   type PlayerJoinPayload,
@@ -179,6 +181,28 @@ export function registerHandlers(
         // Players who left in the meantime are skipped.
         const present = playerIds.filter((id) => room.players.some((player) => player.id === id));
         sendLayout(room.code, present, layout.layout);
+        reply({ ok: true, playerIds: present });
+      }
+    );
+
+    // The game, through the console, asks the phones of some players to play a sound / vibrate.
+    socket.on(
+      EVENTS.FEEDBACK_SET,
+      (payload: FeedbackSetPayload, ack?: (response: FeedbackSetResponse) => void) => {
+        const reply = (response: FeedbackSetResponse) => {
+          if (typeof ack === "function") ack(response);
+        };
+        const room = data.role === "console" && data.code ? manager.get(data.code) : undefined;
+        if (!room) return reply({ ok: false, error: "Only the console of a room can do this" });
+
+        const { playerIds, feedback } = payload ?? {};
+        if (!Array.isArray(playerIds) || !playerIds.every((id) => typeof id === "string")) {
+          return reply({ ok: false, error: "playerIds must be a list of player ids" });
+        }
+        const present = playerIds.filter((id) => room.players.some((player) => player.id === id));
+        for (const id of present) {
+          io.to(playerChannel(room.code, id)).emit(EVENTS.PLAYER_FEEDBACK, feedback);
+        }
         reply({ ok: true, playerIds: present });
       }
     );
