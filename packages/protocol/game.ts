@@ -53,7 +53,53 @@ export interface InputMessage {
   payload: PlayerInput;
 }
 
-export type GameToConsoleMessage = HelloMessage | SetControllerMessage;
+/** Waveform accepted by the controller's WebAudio synth. */
+export type Waveform = "sine" | "square" | "sawtooth" | "triangle";
+
+/** A one-shot sound, fully described by recipe (no asset file to load). */
+export interface SoundSpec {
+  waveform: Waveform;
+  /** Start frequency in Hz. */
+  frequency: number;
+  /** End frequency in Hz (exponential ramp over `durationMs`). */
+  frequencyEnd: number;
+  /** Duration in milliseconds, 1 to 5000. */
+  durationMs: number;
+  /** Optional 5th harmonic multiplier (e.g. 1.5 → bright bell). Silent if absent. */
+  harmonic?: number;
+  /** Stereo pan, -1 (left) to +1 (right). Default 0. */
+  pan?: number;
+  /** 0 to 1. Default 0.5. */
+  volume?: number;
+  /** Multiplier offset: freq *= (1 + pitchShift). Default 0. */
+  pitchShift?: number;
+  /** Delay before playing, in ms (echo). Default 0. */
+  delayMs?: number;
+}
+
+/** Continuous tone (two detuned oscillators, frequency follows `hotness`). */
+export interface QteFeedback {
+  state: "start" | "update" | "stop";
+  /** 0..1. Required for "update": 0 = cold (dissonant), 1 = perfect (unison). */
+  hotness?: number;
+}
+
+/** What the game asks the phone to do for one player. Every field is optional. */
+export interface FeedbackSpec {
+  sound?: SoundSpec;
+  /** Vibration pattern, same as `navigator.vibrate` (ms array: [vibrate, pause, vibrate, ...]). */
+  vibrate?: number[];
+  /** Continuous harmony tone, for QTE-style mechanics. */
+  qte?: QteFeedback;
+}
+
+/** Game → console: play a sound, vibrate, or drive the QTE tone on the phones of `target`. */
+export interface FeedbackMessage {
+  type: "feedback";
+  payload: { target: PlayerTarget; feedback: FeedbackSpec };
+}
+
+export type GameToConsoleMessage = HelloMessage | SetControllerMessage | FeedbackMessage;
 export type ConsoleToGameMessage = WelcomeMessage | PlayersMessage | InputMessage;
 
 /** What actually travels through postMessage. */
@@ -112,6 +158,86 @@ function parseEnvelope(
   return { ok: true, type: data.type, payload: data.payload };
 }
 
+const WAVEFORMS: readonly Waveform[] = ["sine", "square", "sawtooth", "triangle"];
+
+function parseSoundSpec(value: unknown): SoundSpec | string {
+  if (!isRecord(value)) return "sound must be an object";
+  const { waveform, frequency, frequencyEnd, durationMs } = value;
+  if (typeof waveform !== "string" || !WAVEFORMS.includes(waveform as Waveform)) {
+    return `sound.waveform must be one of ${WAVEFORMS.join(", ")}`;
+  }
+  if (typeof frequency !== "number" || !Number.isFinite(frequency) || frequency < 20) {
+    return "sound.frequency must be a number >= 20";
+  }
+  if (typeof frequencyEnd !== "number" || !Number.isFinite(frequencyEnd) || frequencyEnd < 20) {
+    return "sound.frequencyEnd must be a number >= 20";
+  }
+  if (
+    typeof durationMs !== "number" ||
+    !Number.isFinite(durationMs) ||
+    durationMs < 1 ||
+    durationMs > 5000
+  ) {
+    return "sound.durationMs must be a number between 1 and 5000";
+  }
+  for (const key of ["harmonic", "pan", "volume", "pitchShift", "delayMs"] as const) {
+    const v = value[key];
+    if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) {
+      return `sound.${key} must be a number`;
+    }
+  }
+  const out: SoundSpec = {
+    waveform: waveform as Waveform,
+    frequency,
+    frequencyEnd,
+    durationMs,
+  };
+  if (typeof value.harmonic === "number") out.harmonic = value.harmonic;
+  if (typeof value.pan === "number") out.pan = Math.max(-1, Math.min(1, value.pan));
+  if (typeof value.volume === "number") out.volume = Math.max(0, Math.min(1, value.volume));
+  if (typeof value.pitchShift === "number") {
+    out.pitchShift = Math.max(-1, Math.min(1, value.pitchShift));
+  }
+  if (typeof value.delayMs === "number") out.delayMs = Math.max(0, Math.min(2000, value.delayMs));
+  return out;
+}
+
+function parseFeedbackSpec(value: unknown): FeedbackSpec | string {
+  if (!isRecord(value)) return "feedback must be an object";
+  const out: FeedbackSpec = {};
+  if (value.sound !== undefined) {
+    const parsed = parseSoundSpec(value.sound);
+    if (typeof parsed === "string") return parsed;
+    out.sound = parsed;
+  }
+  if (value.vibrate !== undefined) {
+    if (
+      !Array.isArray(value.vibrate) ||
+      !value.vibrate.every(
+        (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 5000
+      )
+    ) {
+      return "feedback.vibrate must be an array of non-negative numbers (ms)";
+    }
+    out.vibrate = value.vibrate as number[];
+  }
+  if (value.qte !== undefined) {
+    if (!isRecord(value.qte)) return "feedback.qte must be an object";
+    const { state, hotness } = value.qte;
+    if (state !== "start" && state !== "update" && state !== "stop") {
+      return 'feedback.qte.state must be "start", "update" or "stop"';
+    }
+    if (state === "update" && (typeof hotness !== "number" || !Number.isFinite(hotness))) {
+      return 'feedback.qte.hotness (number 0..1) is required when state is "update"';
+    }
+    out.qte = {
+      state,
+      ...(typeof hotness === "number" ? { hotness: Math.max(0, Math.min(1, hotness)) } : {}),
+    };
+  }
+  return out;
+}
+
 /** Validates a message received by the console from a game. */
 export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessage> {
   const envelope = parseEnvelope(data);
@@ -148,6 +274,27 @@ export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessag
         message: { type, payload: { target: target as PlayerTarget, layout: layout.layout } },
       };
     }
+    case "feedback": {
+      const { target } = payload;
+      const validTarget =
+        target === "all" ||
+        (Array.isArray(target) &&
+          target.every((id: unknown) => typeof id === "string" && id !== ""));
+      if (!validTarget) {
+        return {
+          ok: false,
+          error: '"feedback" message: payload.target must be "all" or a list of player ids',
+        };
+      }
+      const feedback = parseFeedbackSpec(payload.feedback);
+      if (typeof feedback === "string") {
+        return { ok: false, error: `"feedback" message: ${feedback}` };
+      }
+      return {
+        ok: true,
+        message: { type, payload: { target: target as PlayerTarget, feedback } },
+      };
+    }
     default:
       return { ok: false, error: `unknown message type from the game: "${type}"` };
   }
@@ -174,7 +321,6 @@ export function parseConsoleMessage(data: unknown): ParseResult<ConsoleToGameMes
       if (typeof component !== "string" || component === "") {
         return { ok: false, error: '"input" message needs a payload.component string' };
       }
-      // The server already checked the value against the player's layout.
       if (!isRecord(value))
         return { ok: false, error: '"input" message needs a payload.value object' };
       return {

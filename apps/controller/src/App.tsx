@@ -3,8 +3,9 @@ import { JoinRoom, type JoinedPlayer } from "./pages/JoinRoom";
 import { Waiting } from "./pages/Waiting";
 import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
+import { getControllerAudio } from "./audio";
 import { simulatedPlayer } from "./simulated";
-import { EVENTS, type ControllerLayout } from "@byoc/protocol";
+import { EVENTS, type ControllerLayout, type FeedbackSpec } from "@byoc/protocol";
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
@@ -22,6 +23,26 @@ export function App() {
     s.on(EVENTS.CONTROLLER_LAYOUT, onLayout);
     return () => {
       s.off(EVENTS.CONTROLLER_LAYOUT, onLayout);
+    };
+  }, []);
+
+  // Audio + vibration: each player gets its own sounds in its own headphones (E7-06bis).
+  useEffect(() => {
+    const s = connectPlayer();
+    const audio = getControllerAudio();
+    const onFeedback = (fb: FeedbackSpec) => {
+      if (fb.sound) audio.playSound(fb.sound);
+      if (fb.vibrate) audio.vibrate(fb.vibrate);
+      if (fb.qte) {
+        if (fb.qte.state === "start") audio.startQte();
+        else if (fb.qte.state === "update") audio.updateQte(fb.qte.hotness ?? 0);
+        else audio.stopQte();
+      }
+    };
+    s.on(EVENTS.PLAYER_FEEDBACK, onFeedback);
+    return () => {
+      s.off(EVENTS.PLAYER_FEEDBACK, onFeedback);
+      audio.stopQte();
     };
   }, []);
 
