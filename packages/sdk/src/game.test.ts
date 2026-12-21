@@ -202,3 +202,129 @@ describe("input events", () => {
     expect(joins).not.toHaveBeenCalled();
   });
 });
+
+describe("lifecycle (E7-05)", () => {
+  it("goes from ready to running, paused and back, with one event each", async () => {
+    const { consoleSide, game } = await connected();
+    const events: string[] = [];
+    game.on("start", () => events.push(`start:${game.state}`));
+    game.on("pause", () => events.push(`pause:${game.state}`));
+    game.on("resume", () => events.push(`resume:${game.state}`));
+    expect(game.state).toBe("ready");
+    consoleSide.resume();
+    consoleSide.start();
+    consoleSide.start();
+    consoleSide.pause();
+    consoleSide.pause();
+    consoleSide.resume();
+    expect(events).toEqual(["start:running", "pause:paused", "resume:running"]);
+  });
+
+  it("answers every heartbeat on its own, with the same number", async () => {
+    const { consoleSide } = await connected();
+    consoleSide.heartbeat(1);
+    consoleSide.heartbeat(2);
+    expect(consoleSide.sent.slice(-2)).toEqual([
+      { type: "heartbeat", payload: { seq: 1 } },
+      { type: "heartbeat", payload: { seq: 2 } },
+    ]);
+  });
+
+  it("sends the turn, with each player once, and every player for all", async () => {
+    const { consoleSide, game } = await connected([alice, bob]);
+    game.setTurn("a");
+    game.setTurn(["b", "b"]);
+    game.setTurn("all");
+    game.setTurn([]);
+    expect(consoleSide.sent.slice(-4).map((message) => message.payload)).toEqual([
+      { playerIds: ["a"] },
+      { playerIds: ["b"] },
+      { playerIds: ["a", "b"] },
+      { playerIds: [] },
+    ]);
+  });
+
+  it("sends scores and refuses a score that is not a finite number", async () => {
+    const { consoleSide, game } = await connected();
+    game.setScores({ a: 12 });
+    expect(consoleSide.sent.at(-1)).toEqual({ type: "setScores", payload: { scores: { a: 12 } } });
+    expect(() => game.setScores({ a: Number.NaN })).toThrow(/score of "a" must be a finite number/);
+    expect(() => game.setScores(null as never)).toThrow(/scores must be an object/);
+  });
+
+  it("sends an achievement, titled with its id by default", async () => {
+    const { consoleSide, game } = await connected();
+    game.unlockAchievement("a", "first-blood");
+    game.unlockAchievement("a", "survivor", " Last one standing ");
+    expect(consoleSide.sent.slice(-2).map((message) => message.payload)).toEqual([
+      { playerId: "a", id: "first-blood", title: "first-blood" },
+      { playerId: "a", id: "survivor", title: "Last one standing" },
+    ]);
+    expect(() => game.unlockAchievement("", "x")).toThrow(/playerId/);
+    expect(() => game.unlockAchievement("a", "x".repeat(41))).toThrow(/1 to 40 characters/);
+  });
+
+  it("ends once with the ranking, then refuses every lifecycle call", async () => {
+    const { consoleSide, game } = await connected([alice, bob]);
+    expect(() => game.end({ ranking: ["a", "a"] })).toThrow(/same player twice/);
+    expect(() => game.end({ ranking: "a" as never })).toThrow(/list of player ids/);
+    game.end({ ranking: ["b", "a"], scores: { b: 3 } });
+    expect(game.state).toBe("ended");
+    expect(consoleSide.sent.at(-1)).toEqual({
+      type: "end",
+      payload: { ranking: ["b", "a"], scores: { b: 3 } },
+    });
+    expect(() => game.end({ ranking: [] })).toThrow(/already ended/);
+    expect(() => game.setScores({ a: 1 })).toThrow(/already ended/);
+    expect(() => game.setTurn("a")).toThrow(/already ended/);
+  });
+});
+
+describe("uncaught errors (E7-07)", () => {
+  function errorSource() {
+    const listeners = new Map<string, (event: Event) => void>();
+    return {
+      source: {
+        addEventListener: vi.fn((type: string, listener: (event: Event) => void) => {
+          listeners.set(type, listener);
+        }),
+        removeEventListener: vi.fn(),
+      },
+      fire: (type: string, event: object) => listeners.get(type)?.(event as Event),
+    };
+  }
+
+  it("reports uncaught errors and rejected promises to the console once connected", async () => {
+    const errors = errorSource();
+    const consoleSide = createTestBridge();
+    const pending = connect({ bridge: consoleSide.bridge, errorSource: errors.source as never });
+    expect(errors.source.addEventListener).not.toHaveBeenCalled();
+    consoleSide.welcome([alice]);
+    await pending;
+    errors.fire("error", { error: undefined, message: "Script error." });
+    errors.fire("unhandledrejection", { reason: "lost" });
+    expect(consoleSide.sent.slice(-2)).toEqual([
+      { type: "error", payload: { message: "Script error." } },
+      { type: "error", payload: { message: "lost" } },
+    ]);
+  });
+
+  it("sends the stack of an Error", async () => {
+    const errors = errorSource();
+    const consoleSide = createTestBridge();
+    const pending = connect({ bridge: consoleSide.bridge, errorSource: errors.source as never });
+    consoleSide.welcome([alice]);
+    await pending;
+    const error = new TypeError("boom");
+    errors.fire("error", { error });
+    expect(consoleSide.sent.at(-1)).toMatchObject({
+      type: "error",
+      payload: { message: expect.stringContaining("TypeError: boom") },
+    });
+  });
+
+  it("watches nothing with a custom bridge, unless asked", async () => {
+    const { consoleSide } = await connected();
+    expect(consoleSide.sent.some((message) => message.type === "error")).toBe(false);
+  });
+});
