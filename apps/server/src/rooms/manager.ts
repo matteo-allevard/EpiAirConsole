@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ControllerLayout, GameStatusPayload, Room, Player } from "@byoc/protocol";
 import { MAX_PLAYERS, PSEUDO_MIN, PSEUDO_MAX, AVATARS } from "@byoc/protocol";
 import { generateCode } from "./codegen";
+import { isBlockedNickname } from "../moderation/text-filter";
 
 const MAX_CREATE_ATTEMPTS = 10;
 
@@ -51,6 +52,10 @@ export class RoomManager {
     const cleanPseudo = (pseudo ?? "").trim();
     if (cleanPseudo.length < PSEUDO_MIN || cleanPseudo.length > PSEUDO_MAX) {
       throw new Error(`Pseudo must be between ${PSEUDO_MIN} and ${PSEUDO_MAX} characters`);
+    }
+    // Nicknames are shown on the TV: refuse an offensive one rather than hide part of it (E11-04).
+    if (isBlockedNickname(cleanPseudo)) {
+      throw new Error("This nickname is not allowed, please choose another one");
     }
     const cleanAvatar = (AVATARS as readonly string[]).includes(avatar) ? avatar : AVATARS[0];
     const player: Player = {
