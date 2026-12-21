@@ -44,6 +44,8 @@ export const CONTROLLER_COMPONENT_TYPES = [
   "joystick",
   "choice",
   "text",
+  "touch",
+  "draw",
 ] as const;
 export type ControllerComponentType = (typeof CONTROLLER_COMPONENT_TYPES)[number];
 
@@ -178,8 +180,9 @@ export interface InputValues {
   /** Index in the component's `options`. */
   choice: { index: number };
   text: { text: string };
-  /** From 0 to 1, from the top left corner. */
+  /** One point per finger on the zone, from 0 to 1 from the top left corner; `[]` when lifted. */
   touch: { points: Point[] };
+  /** Part of a stroke, from 0 to 1 from the top left corner. Draw each message as a line. */
   draw: { points: Point[] };
   /** Phone orientation in degrees, like the browser's `deviceorientation` event. */
   motion: { alpha: number; beta: number; gamma: number };
@@ -193,6 +196,8 @@ export type DpadValue = InputValues["dpad"];
 export type JoystickValue = InputValues["joystick"];
 export type ChoiceValue = InputValues["choice"];
 export type TextValue = InputValues["text"];
+export type TouchValue = InputValues["touch"];
+export type DrawValue = InputValues["draw"];
 
 /** One action of one player, as the game receives it. */
 export interface PlayerInput {
@@ -446,17 +451,19 @@ export function parseInputValue(
     case "touch":
     case "draw": {
       const { points } = value;
+      // A touch zone sends no point when the last finger is lifted; a stroke has at least one.
+      const min = type === "touch" ? 0 : 1;
       if (
         !hasOnly(value, ["points"]) ||
         !Array.isArray(points) ||
-        points.length === 0 ||
+        points.length < min ||
         points.length > MAX_POINTS_PER_INPUT ||
         !points.every(
           (p) => isRecord(p) && hasOnly(p, ["x", "y"]) && inRange(p.x, 0, 1) && inRange(p.y, 0, 1)
         )
       ) {
         return fail(
-          `expected { points } with 1 to ${MAX_POINTS_PER_INPUT} points { x, y } from 0 to 1`
+          `expected { points } with ${min} to ${MAX_POINTS_PER_INPUT} points { x, y } from 0 to 1`
         );
       }
       return { ok: true, value: { points: (points as Point[]).map(({ x, y }) => ({ x, y })) } };

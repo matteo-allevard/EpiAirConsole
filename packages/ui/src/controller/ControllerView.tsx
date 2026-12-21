@@ -6,6 +6,8 @@ import { ControllerDpad } from "./ControllerDpad";
 import { ControllerJoystick } from "./ControllerJoystick";
 import { ControllerChoice } from "./ControllerChoice";
 import { ControllerText } from "./ControllerText";
+import { ControllerTouch } from "./ControllerTouch";
+import { ControllerDraw } from "./ControllerDraw";
 import { isWrongOrientation, lockOrientation } from "./device";
 
 export type ControllerInputHandler = (componentId: string, value: ControllerInputValue) => void;
@@ -48,6 +50,10 @@ function Component({
       return <ControllerChoice component={component} onInput={onInput} />;
     case "text":
       return <ControllerText component={component} onInput={onInput} />;
+    case "touch":
+      return <ControllerTouch component={component} onInput={onInput} />;
+    case "draw":
+      return <ControllerDraw component={component} onInput={onInput} />;
   }
 }
 
@@ -55,8 +61,8 @@ function Component({
  * Draws a controller layout sent by a game (ADR 0005, §5) with the platform's components,
  * and reports every input with the id of the component that produced it.
  *
- * A layout with a new `id` starts afresh: typed text and picked answers are cleared. A layout
- * sent again with the same `id` updates the screen and keeps what the player is typing.
+ * A layout with a new `id` starts afresh: typed text, picked answers and drawings are cleared.
+ * A layout sent again with the same `id` updates the screen and keeps what the player is doing.
  */
 export function ControllerView({ layout, onInput }: Props) {
   const portrait = usePortrait();
