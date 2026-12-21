@@ -99,8 +99,71 @@ export interface FeedbackMessage {
   payload: { target: PlayerTarget; feedback: FeedbackSpec };
 }
 
-export type GameToConsoleMessage = HelloMessage | SetControllerMessage | FeedbackMessage;
-export type ConsoleToGameMessage = WelcomeMessage | PlayersMessage | InputMessage;
+/** Console → game: the game starts, pauses or resumes (ADR 0005 §6). No payload. */
+export interface LifecycleMessage {
+  type: "start" | "pause" | "resume";
+  payload: Record<string, never>;
+}
+
+/**
+ * Console → game, then game → console with the same `seq`: the health check of ADR 0005 §7.
+ * The SDK answers on its own; a game that misses three in a row is unloaded.
+ */
+export interface HeartbeatMessage {
+  type: "heartbeat";
+  payload: { seq: number };
+}
+
+/** Game → console: whose turn it is. Display only; an empty list means nobody's. */
+export interface SetTurnMessage {
+  type: "setTurn";
+  payload: { playerIds: string[] };
+}
+
+/** Points of some players, by player id. */
+export type Scores = Record<string, number>;
+
+/** Game → console: new scores of some players; the others keep theirs. */
+export interface SetScoresMessage {
+  type: "setScores";
+  payload: { scores: Scores };
+}
+
+export const ACHIEVEMENT_ID_MAX = 40;
+export const ACHIEVEMENT_TITLE_MAX = 60;
+
+/** Game → console: a player unlocked an achievement, shown during the session. */
+export interface AchievementMessage {
+  type: "achievement";
+  payload: { playerId: string; id: string; title: string };
+}
+
+/** Game → console: the game is over. `ranking` lists player ids, the winner first. */
+export interface EndMessage {
+  type: "end";
+  payload: { ranking: string[]; scores: Scores };
+}
+
+export const GAME_ERROR_MAX = 500;
+
+/** Game → console: an uncaught error in the game, reported by the SDK. The game is unloaded. */
+export interface GameErrorMessage {
+  type: "error";
+  payload: { message: string };
+}
+
+export type GameToConsoleMessage =
+  | HelloMessage
+  | SetControllerMessage
+  | FeedbackMessage
+  | HeartbeatMessage
+  | SetTurnMessage
+  | SetScoresMessage
+  | AchievementMessage
+  | EndMessage
+  | GameErrorMessage;
+export type ConsoleToGameMessage =
+  WelcomeMessage | PlayersMessage | InputMessage | LifecycleMessage | HeartbeatMessage;
 
 /** What actually travels through postMessage. */
 export type Envelope<M extends { type: string; payload: unknown }> = M & {
@@ -238,6 +301,39 @@ function parseFeedbackSpec(value: unknown): FeedbackSpec | string {
   return out;
 }
 
+/** A list of distinct, non-empty player ids. */
+function parseIdList(value: unknown, field: string): string[] | string {
+  if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && id !== "")) {
+    return `${field} must be a list of player ids`;
+  }
+  if (new Set(value).size !== value.length) return `${field} contains the same id twice`;
+  return value as string[];
+}
+
+/** An object of finite numbers, keyed by player id. */
+function parseScores(value: unknown, field: string): Scores | string {
+  if (!isRecord(value)) return `${field} must be an object of numbers, by player id`;
+  const scores: Scores = {};
+  for (const [id, score] of Object.entries(value)) {
+    if (typeof score !== "number" || !Number.isFinite(score)) {
+      return `${field}["${id}"] must be a finite number`;
+    }
+    scores[id] = score;
+  }
+  return scores;
+}
+
+function parseSeq(payload: Record<string, unknown>): number | null {
+  const { seq } = payload;
+  return typeof seq === "number" && Number.isInteger(seq) && seq >= 0 ? seq : null;
+}
+
+function nonEmptyString(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text !== "" && text.length <= max ? text : null;
+}
+
 /** Validates a message received by the console from a game. */
 export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessage> {
   const envelope = parseEnvelope(data);
@@ -245,6 +341,62 @@ export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessag
   const { type, payload } = envelope;
 
   switch (type) {
+    case "heartbeat": {
+      const seq = parseSeq(payload);
+      if (seq === null) {
+        return { ok: false, error: '"heartbeat" message needs a payload.seq integer >= 0' };
+      }
+      return { ok: true, message: { type, payload: { seq } } };
+    }
+    case "setTurn": {
+      const playerIds = parseIdList(payload.playerIds, "payload.playerIds");
+      if (typeof playerIds === "string")
+        return { ok: false, error: `"setTurn" message: ${playerIds}` };
+      return { ok: true, message: { type, payload: { playerIds } } };
+    }
+    case "setScores": {
+      const scores = parseScores(payload.scores, "payload.scores");
+      if (typeof scores === "string") return { ok: false, error: `"setScores" message: ${scores}` };
+      return { ok: true, message: { type, payload: { scores } } };
+    }
+    case "achievement": {
+      const { playerId } = payload;
+      if (typeof playerId !== "string" || playerId === "") {
+        return { ok: false, error: '"achievement" message needs a payload.playerId string' };
+      }
+      const id = nonEmptyString(payload.id, ACHIEVEMENT_ID_MAX);
+      if (id === null) {
+        return {
+          ok: false,
+          error: `"achievement" message: payload.id must be a string of 1 to ${ACHIEVEMENT_ID_MAX} characters`,
+        };
+      }
+      const title =
+        payload.title === undefined ? id : nonEmptyString(payload.title, ACHIEVEMENT_TITLE_MAX);
+      if (title === null) {
+        return {
+          ok: false,
+          error: `"achievement" message: payload.title must be a string of 1 to ${ACHIEVEMENT_TITLE_MAX} characters`,
+        };
+      }
+      return { ok: true, message: { type, payload: { playerId, id, title } } };
+    }
+    case "end": {
+      const ranking = parseIdList(payload.ranking, "payload.ranking");
+      if (typeof ranking === "string") return { ok: false, error: `"end" message: ${ranking}` };
+      const scores =
+        payload.scores === undefined ? {} : parseScores(payload.scores, "payload.scores");
+      if (typeof scores === "string") return { ok: false, error: `"end" message: ${scores}` };
+      return { ok: true, message: { type, payload: { ranking, scores } } };
+    }
+    case "error": {
+      // Whatever the game threw, the console must still unload it: never refuse this message.
+      const message =
+        typeof payload.message === "string" && payload.message.trim() !== ""
+          ? payload.message.trim().slice(0, GAME_ERROR_MAX)
+          : "Unknown error";
+      return { ok: true, message: { type, payload: { message } } };
+    }
     case "hello":
       if (typeof payload.sdkVersion !== "string" || payload.sdkVersion === "") {
         return { ok: false, error: '"hello" message needs a payload.sdkVersion string' };
@@ -307,6 +459,17 @@ export function parseConsoleMessage(data: unknown): ParseResult<ConsoleToGameMes
   const { type, payload } = envelope;
 
   switch (type) {
+    case "start":
+    case "pause":
+    case "resume":
+      return { ok: true, message: { type, payload: {} } };
+    case "heartbeat": {
+      const seq = parseSeq(payload);
+      if (seq === null) {
+        return { ok: false, error: '"heartbeat" message needs a payload.seq integer >= 0' };
+      }
+      return { ok: true, message: { type, payload: { seq } } };
+    }
     case "welcome":
     case "players": {
       const players = parsePlayers(payload);

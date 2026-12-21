@@ -161,3 +161,83 @@ describe("setController and input messages", () => {
     if (!result.ok) expect(result.error).toContain(error);
   });
 });
+
+describe("lifecycle and health messages (E7-05, E7-07)", () => {
+  const fromGame = (type: string, payload: unknown) => parseGameMessage({ byoc: 1, type, payload });
+  const fromConsole = (type: string, payload: unknown) =>
+    parseConsoleMessage({ byoc: 1, type, payload });
+
+  it("reads start, pause, resume and heartbeat from the console", () => {
+    for (const type of ["start", "pause", "resume"]) {
+      expect(fromConsole(type, { extra: true })).toEqual({
+        ok: true,
+        message: { type, payload: {} },
+      });
+    }
+    expect(fromConsole("heartbeat", { seq: 4 })).toEqual({
+      ok: true,
+      message: { type: "heartbeat", payload: { seq: 4 } },
+    });
+    expect(fromConsole("heartbeat", { seq: -1 }).ok).toBe(false);
+    expect(fromGame("heartbeat", { seq: 1.5 }).ok).toBe(false);
+  });
+
+  it("reads the turn and refuses a list with a repeated or empty id", () => {
+    expect(fromGame("setTurn", { playerIds: ["p1"] })).toEqual({
+      ok: true,
+      message: { type: "setTurn", payload: { playerIds: ["p1"] } },
+    });
+    expect(fromGame("setTurn", { playerIds: ["p1", "p1"] })).toEqual({
+      ok: false,
+      error: '"setTurn" message: payload.playerIds contains the same id twice',
+    });
+    expect(fromGame("setTurn", { playerIds: [""] }).ok).toBe(false);
+  });
+
+  it("reads scores and refuses one that is not a finite number", () => {
+    expect(fromGame("setScores", { scores: { p1: 3, p2: -1 } })).toEqual({
+      ok: true,
+      message: { type: "setScores", payload: { scores: { p1: 3, p2: -1 } } },
+    });
+    expect(fromGame("setScores", { scores: { p1: Infinity } })).toEqual({
+      ok: false,
+      error: '"setScores" message: payload.scores["p1"] must be a finite number',
+    });
+    expect(fromGame("setScores", { scores: [1] }).ok).toBe(false);
+  });
+
+  it("reads an achievement, titled with its id when it has no title", () => {
+    expect(fromGame("achievement", { playerId: "p1", id: " first " })).toEqual({
+      ok: true,
+      message: { type: "achievement", payload: { playerId: "p1", id: "first", title: "first" } },
+    });
+    expect(fromGame("achievement", { playerId: "p1", id: "x", title: "y".repeat(61) }).ok).toBe(
+      false
+    );
+    expect(fromGame("achievement", { id: "x" }).ok).toBe(false);
+  });
+
+  it("reads the end, with scores optional", () => {
+    expect(fromGame("end", { ranking: ["p2", "p1"] })).toEqual({
+      ok: true,
+      message: { type: "end", payload: { ranking: ["p2", "p1"], scores: {} } },
+    });
+    expect(fromGame("end", { ranking: ["p1"], scores: { p1: "10" } }).ok).toBe(false);
+    expect(fromGame("end", {}).ok).toBe(false);
+  });
+
+  it("always accepts an error, so that a broken game is still unloaded", () => {
+    expect(fromGame("error", { message: "  boom  " })).toEqual({
+      ok: true,
+      message: { type: "error", payload: { message: "boom" } },
+    });
+    expect(fromGame("error", {})).toEqual({
+      ok: true,
+      message: { type: "error", payload: { message: "Unknown error" } },
+    });
+    const long = fromGame("error", { message: "x".repeat(900) });
+    expect(long.ok && long.message.type === "error" && long.message.payload.message.length).toBe(
+      500
+    );
+  });
+});
