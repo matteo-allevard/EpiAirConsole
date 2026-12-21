@@ -1,13 +1,22 @@
 import { games, rejected } from "virtual:byoc-games";
+import { GameFacts } from "../components/GameFacts";
+import { startBlockedReason } from "../game-host/catalog";
 
 export function GamesCatalog({
   onBack,
   onSelect,
+  onPlay,
   selectedId,
+  playerCount,
 }: {
   onBack: () => void;
+  /** Chooses the game and goes back to the lobby, to wait for the players. */
   onSelect: (gameId: string) => void;
+  /** Starts the game now, in one click (E4-03). */
+  onPlay: (gameId: string) => void;
   selectedId: string | null;
+  /** Players in the console's room, or null when no room is open yet. */
+  playerCount: number | null;
 }) {
   return (
     <main style={{ padding: "32px 24px", maxWidth: 1100, margin: "0 auto" }}>
@@ -37,6 +46,9 @@ export function GamesCatalog({
       >
         {games.map((g) => {
           const isSelected = g.id === selectedId;
+          const blocked =
+            playerCount === null ? "Create a room first." : startBlockedReason(g, playerCount);
+          const blockedId = `play-blocked-${g.id}`;
           return (
             <li
               key={g.id}
@@ -86,20 +98,33 @@ export function GamesCatalog({
                 <p style={{ color: "var(--byoc-mist-2)", fontSize: 13, margin: 0 }}>
                   {g.description}
                 </p>
-                <div style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--byoc-mist-2)" }}>
-                  <span>
-                    {g.players.min}–{g.players.max} players
-                  </span>
-                  <span>·</span>
-                  <span>{g.durationMinutes} min</span>
+                <GameFacts game={g} />
+                <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                  <button
+                    className="btn-primary"
+                    disabled={blocked !== null}
+                    aria-describedby={blocked ? blockedId : undefined}
+                    onClick={() => onPlay(g.id)}
+                  >
+                    Play<span className="visually-hidden"> {g.name}</span>
+                  </button>
+                  <button
+                    className="btn-secondary"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelect(g.id)}
+                  >
+                    {isSelected ? "Selected" : "Select"}
+                    <span className="visually-hidden"> {g.name}</span>
+                  </button>
                 </div>
-                <button
-                  className="btn-primary"
-                  style={{ marginTop: 8 }}
-                  onClick={() => onSelect(g.id)}
-                >
-                  {isSelected ? "Selected" : "Select"}
-                </button>
+                {blocked && (
+                  <p
+                    id={blockedId}
+                    style={{ margin: 0, fontSize: 16, color: "var(--byoc-mist-2)" }}
+                  >
+                    {blocked}
+                  </p>
+                )}
               </div>
             </li>
           );
