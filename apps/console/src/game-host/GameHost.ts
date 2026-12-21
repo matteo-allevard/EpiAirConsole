@@ -3,6 +3,7 @@ import {
   toEnvelope,
   type ConsoleToGameMessage,
   type ControllerLayout,
+  type FeedbackSpec,
   type GamePlayer,
   type PlayerInput,
 } from "@byoc/protocol";
@@ -26,6 +27,8 @@ export interface GameHostOptions {
   onInvalidMessage?: (error: string, data: unknown) => void;
   /** Called when the game gives a layout to some players: the console sends it to the server. */
   onSetController?: (request: { playerIds: string[]; layout: ControllerLayout }) => void;
+  /** Called when the game asks some players' phones to play a sound / vibrate. */
+  onFeedback?: (request: { playerIds: string[]; feedback: FeedbackSpec }) => void;
 }
 
 /**
@@ -99,6 +102,20 @@ export class GameHost {
           );
         }
         if (playerIds.length > 0) this.#options.onSetController?.({ playerIds, layout });
+        break;
+      }
+      case "feedback": {
+        const { target, feedback } = message.payload;
+        const known = new Set(this.#players.map((player) => player.id));
+        const playerIds = target === "all" ? [...known] : target.filter((id) => known.has(id));
+        if (target !== "all" && playerIds.length < target.length) {
+          const unknown = target.filter((id) => !known.has(id));
+          this.#options.onInvalidMessage?.(
+            `"feedback" message: unknown player ${unknown.map((id) => `"${id}"`).join(", ")}`,
+            event.data
+          );
+        }
+        if (playerIds.length > 0) this.#options.onFeedback?.({ playerIds, feedback });
         break;
       }
     }

@@ -1,0 +1,213 @@
+:root {
+  --night: #1b1530;
+  --night-2: #2a2148;
+  --night-3: #3a2f5e;
+  --mist: #f5f1ff;
+  --mist-2: #a89fc4;
+  --sun: #ffd23f;
+  --lilac: #b9a3f0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--night);
+  color: var(--mist);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  padding: 24px;
+  text-align: center;
+  gap: 16px;
+}
+
+.landing h1 {
+  font-size: 3rem;
+  margin: 0;
+  letter-spacing: 0.05em;
+}
+
+.landing-hint {
+  color: var(--mist-2);
+  max-width: 500px;
+  font-size: 0.9rem;
+}
+
+.btn-primary {
+  padding: 14px 32px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--night);
+  background: var(--sun);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.btn-primary:hover {
+  filter: brightness(1.05);
+}
+
+.dev-harness {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: relative;
+}
+
+.spectator-canvas {
+  display: block;
+  width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  background: #050810;
+}
+
+.controllers-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.dev-controller {
+  background: var(--night-2);
+  border: 2px solid var(--night-3);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition: border-color 120ms;
+}
+.dev-controller.focused {
+  box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.15);
+}
+
+.dev-header {
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.focused-badge {
+  color: var(--sun);
+  font-size: 0.7rem;
+}
+
+.dev-dead {
+  text-align: center;
+  font-size: 1.5rem;
+  color: #ef476f;
+  font-weight: 800;
+  padding: 24px;
+}
+
+.dev-joystick {
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: #0a0e1a;
+  border: 2px solid var(--night-3);
+  margin: 0 auto;
+  position: relative;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dev-knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 12px currentColor;
+}
+
+.dev-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-btn {
+  padding: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 10px;
+  background: var(--sun);
+  color: var(--night);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dev-btn:active {
+  transform: scale(0.97);
+}
+.dev-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.dev-btn.danger {
+  background: #ef476f;
+  color: white;
+}
+.dev-btn.warn {
+  background: var(--lilac);
+  color: var(--night);
+}
+
+.dev-tilt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dev-tilt-label {
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.dev-tilt input {
+  width: 100%;
+}
+
+.end-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 14, 26, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  z-index: 10;
+}
+.end-title {
+  font-size: 3rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--sun);
+  text-shadow: 0 0 24px var(--sun);
+}

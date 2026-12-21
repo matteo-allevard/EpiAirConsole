@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "id": "echo",
+  "name": "ECHO: The Food Chain",
+  "version": "0.1.0",
+  "sdk": "^0.1.0",
+  "description": "Asymmetric horror, pure sound. One predator hunts up to four preys in the dark.",
+  "players": { "min": 2, "max": 5 },
+  "durationMinutes": 2,
+  "entry": "index.html",
+  "components": ["button", "joystick", "motion"],
+  "sensors": ["gyroscope"],
+  "requires": ["headphones", "vibration"],
+  "permissions": [],
+  "sounds": {},
+  "accessibility": ["no-flashing", "reduced-motion"]
+}

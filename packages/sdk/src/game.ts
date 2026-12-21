@@ -2,6 +2,7 @@ import {
   parseLayout,
   type ConsoleToGameMessage,
   type ControllerLayout,
+  type FeedbackSpec,
   type GamePlayer,
   type PlayerInput,
 } from "@byoc/protocol";
@@ -19,7 +20,7 @@ export interface GameEvents {
   input: (input: Readonly<PlayerInput>) => void;
 }
 
-/** Who a layout is for: `"all"` the players in the room, one player id, or several. */
+/** Who a layout or a feedback is for: `"all"` the players in the room, one player id, or several. */
 export type ControllerTarget = "all" | string | readonly string[];
 
 export interface ConnectOptions {
@@ -33,6 +34,14 @@ export const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
 
 function freeze(players: readonly GamePlayer[]): readonly Player[] {
   return Object.freeze(players.map((player) => Object.freeze({ ...player })));
+}
+
+function resolveTarget(target: ControllerTarget): "all" | string[] {
+  const ids = target === "all" ? "all" : typeof target === "string" ? [target] : [...target];
+  if (ids !== "all" && !ids.every((id) => typeof id === "string" && id !== "")) {
+    throw new TypeError('target must be "all", a player id or a list of player ids');
+  }
+  return ids;
 }
 
 /** A running game, connected to the console. Get it with `connect()`. */
@@ -74,17 +83,28 @@ export class Game {
    * Throws if the layout breaks the rules of the SDK reference, with every problem in the message.
    */
   setController(target: ControllerTarget, layout: ControllerLayout): void {
-    const ids = target === "all" ? "all" : typeof target === "string" ? [target] : [...target];
-    if (ids !== "all" && !ids.every((id) => typeof id === "string" && id !== "")) {
-      throw new TypeError(
-        'setController: target must be "all", a player id or a list of player ids'
-      );
-    }
+    const ids = resolveTarget(target);
     const result = parseLayout(layout);
     if (!result.ok) {
       throw new TypeError(`setController: invalid layout\n- ${result.errors.join("\n- ")}`);
     }
     this.#bridge.send({ type: "setController", payload: { target: ids, layout: result.layout } });
+  }
+
+  /**
+   * Plays a sound, vibrates, or drives the continuous harmony tone on the phones of `target`.
+   * Each phone plays the feedback in its own audio output — a player with headphones hears
+   * it in their ears, spatialised by `pan`, `pitchShift` and `delayMs`.
+   *
+   * `sound` is a recipe (`waveform`, `frequency`, `frequencyEnd`, `durationMs`, …) — no asset
+   * file is loaded. `qte` drives a continuous detuned tone the game can steer with `hotness`.
+   * `vibrate` uses the phone's vibration motor.
+   *
+   * Any field may be omitted; an empty feedback is a no-op.
+   */
+  feedback(target: ControllerTarget, feedback: FeedbackSpec): void {
+    const ids = resolveTarget(target);
+    this.#bridge.send({ type: "feedback", payload: { target: ids, feedback } });
   }
 
   /** @internal Called by the bridge with each console message. */

@@ -4,6 +4,8 @@ import {
   type ConsoleSubscribeResponse,
   type ControllerLayout,
   type ControllerSetResponse,
+  type FeedbackSetResponse,
+  type FeedbackSpec,
   type GameLayout,
   type PlayerInputEvent,
   type Room,
@@ -56,6 +58,21 @@ export function startDemoGame(code: string): void {
   connect().emit(EVENTS.GAME_START, { code, name: "demo", layout: DEMO_LAYOUT });
 }
 
+/** Placeholder layout shown while the game's iframe connects and sends its own via setController. */
+const LOADING_LAYOUT: ControllerLayout = {
+  id: "loading",
+  components: [{ id: "loading", type: "label", text: "Loading…" }],
+};
+
+/** Starts a catalog game by ID. The game's iframe replaces this layout within a tick. */
+export function startGame(code: string, gameId: string): void {
+  connect().emit(EVENTS.GAME_START, {
+    code,
+    name: gameId,
+    layout: LOADING_LAYOUT,
+  });
+}
+
 /** Listens to the players' inputs, already checked by the server. Returns a function that stops. */
 export function onPlayerInput(cb: (input: PlayerInputEvent) => void): () => void {
   const s = connect();
@@ -87,5 +104,15 @@ export function setController(
 ): Promise<ControllerSetResponse> {
   return new Promise((resolve) => {
     connect().emit(EVENTS.CONTROLLER_SET, { playerIds, layout }, resolve);
+  });
+}
+
+/** Sends a feedback (sound / vibration) for some players. The server relays it to their phones. */
+export function setFeedback(
+  playerIds: string[],
+  feedback: FeedbackSpec
+): Promise<FeedbackSetResponse> {
+  return new Promise((resolve) => {
+    connect().emit(EVENTS.FEEDBACK_SET, { playerIds, feedback }, resolve);
   });
 }

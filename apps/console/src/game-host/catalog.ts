@@ -14,9 +14,14 @@ export interface RejectedGame {
   errors: string[];
 }
 
+/** A valid game in the catalog: its manifest plus the preview image URL (null when absent). */
+export interface GameCatalogEntry extends GameManifest {
+  preview: string | null;
+}
+
 export interface Catalog {
   /** Valid games, sorted by name. */
-  games: GameManifest[];
+  games: GameCatalogEntry[];
   rejected: RejectedGame[];
 }
 
@@ -63,14 +68,24 @@ function checkGame(
 /**
  * Builds the game catalog from the folders of `games/` (ADR 0005 §3): adding a game is adding
  * its folder. A folder whose manifest is invalid stays out of the catalog.
+ * ADR 0007: a `prez.png` next to the manifest is exposed as `preview`.
  */
 export function buildCatalog(folders: readonly GameFolder[], options: CatalogOptions): Catalog {
-  const games: GameManifest[] = [];
+  const games: GameCatalogEntry[] = [];
   const rejected: RejectedGame[] = [];
   for (const folder of folders) {
     const result = checkGame(folder, options);
-    if ("manifest" in result) games.push(result.manifest);
-    else rejected.push({ folder: folder.folder, errors: result.errors });
+    if ("manifest" in result) {
+      const manifest = result.manifest;
+      games.push({
+        ...manifest,
+        preview: options.fileExists(folder.folder, "prez.png")
+          ? `/games/${encodeURIComponent(folder.folder)}/prez.png`
+          : null,
+      });
+    } else {
+      rejected.push({ folder: folder.folder, errors: result.errors });
+    }
   }
   games.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   rejected.sort((a, b) => a.folder.localeCompare(b.folder));
