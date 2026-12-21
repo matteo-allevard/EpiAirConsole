@@ -1,87 +1,49 @@
-import { useEffect, useState } from "react";
-import { createRoom } from "../api/rooms";
-import { subscribeToRoom, onRoomState, startGame, stopGame } from "../api/socket";
 import { Logo } from "../components/Logo";
 import { RoomCode } from "../components/RoomCode";
 import { RoomQRCode } from "../components/RoomQRCode";
 import { PlayersList } from "../components/PlayersList";
-import { GamePlay } from "../game-host/GamePlay";
-import { games, type GameCatalogEntry } from "virtual:byoc-games";
-import { MAX_PLAYERS, type CreateRoomResponse, type Room } from "@byoc/protocol";
+import { GameFacts } from "../components/GameFacts";
+import { startBlockedReason } from "../game-host/catalog";
+import type { CrashReason } from "../game-host/GameHost";
+import type { ConsoleRoom } from "../api/useConsoleRoom";
+import { DevPanel } from "../dev/DevPanel";
+import { isDevMode } from "../dev/simulator";
+import { games } from "virtual:byoc-games";
+import { MAX_PLAYERS } from "@byoc/protocol";
 
-const ROOM_STORAGE_KEY = "byoc:console:room";
-
-function readStoredRoom(): CreateRoomResponse | null {
-  try {
-    const raw = sessionStorage.getItem(ROOM_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<CreateRoomResponse>;
-    if (typeof parsed?.code === "string" && typeof parsed?.joinPath === "string") {
-      return { code: parsed.code, joinPath: parsed.joinPath };
-    }
-    return null;
-  } catch {
-    return null;
-  }
+/** A game the platform had to unload (E7-07), told in the lobby (E4-05). */
+export interface CrashNotice {
+  gameName: string;
+  reason: CrashReason;
+  /** What happened, for the developer. */
+  message: string;
 }
 
-function writeStoredRoom(room: CreateRoomResponse): void {
-  try {
-    sessionStorage.setItem(ROOM_STORAGE_KEY, JSON.stringify(room));
-  } catch {
-    /* quota or private mode — non-critical */
-  }
-}
+const devMode = isDevMode(window.location.search, import.meta.env.DEV);
 
-function clearStoredRoom(): void {
-  try {
-    sessionStorage.removeItem(ROOM_STORAGE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
+const CRASH_TEXT: Record<CrashReason, string> = {
+  timeout: "did not start in time",
+  unresponsive: "stopped responding",
+  error: "ran into an error",
+};
 
 export function Home({
+  session,
+  crash,
   onBrowseGames,
   onSelectGame,
+  onPlay,
 }: {
+  session: ConsoleRoom;
+  crash: CrashNotice | null;
   onBrowseGames: () => void;
   onSelectGame: (id: string | null) => void;
+  onPlay: (gameId: string) => void;
 }) {
-  const [created, setCreated] = useState<CreateRoomResponse | null>(readStoredRoom);
-  const [room, setRoom] = useState<Room | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { created, room, loading, error, create } = session;
 
   const selectedGameId = new URLSearchParams(window.location.search).get("game");
   const selectedGame = selectedGameId ? (games.find((g) => g.id === selectedGameId) ?? null) : null;
-
-  useEffect(() => {
-    if (!created) return;
-    subscribeToRoom(created.code)
-      .then(setRoom)
-      .catch((e) => {
-        clearStoredRoom();
-        setCreated(null);
-        setRoom(null);
-        setError(e instanceof Error ? e.message : "Room unavailable");
-      });
-    return onRoomState(setRoom);
-  }, [created]);
-
-  async function handleCreate() {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await createRoom();
-      writeStoredRoom(response);
-      setCreated(response);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function handleFullscreen() {
     document.documentElement.requestFullscreen?.();
@@ -89,27 +51,7 @@ export function Home({
 
   const players = room?.players ?? [];
   const hostId = room?.hostId ?? null;
-
-  const runningGameId = room?.game?.name;
-  const runningGame: GameCatalogEntry | null = runningGameId
-    ? (games.find((g) => g.id === runningGameId) ?? null)
-    : null;
-
-  if (created && runningGame) {
-    return (
-      <GamePlay
-        game={runningGame}
-        players={players}
-        hostId={hostId}
-        onEnd={() => stopGame(created.code)}
-      />
-    );
-  }
-
-  const canStart =
-    !!selectedGame &&
-    players.length >= selectedGame.players.min &&
-    players.length <= selectedGame.players.max;
+  const blocked = selectedGame ? startBlockedReason(selectedGame, players.length) : null;
 
   return (
     <main
@@ -140,7 +82,7 @@ export function Home({
 
       {!created && (
         <div style={{ marginTop: 64, display: "flex", gap: 16 }}>
-          <button className="btn-primary" onClick={handleCreate} disabled={loading}>
+          <button className="btn-primary" onClick={() => void create()} disabled={loading}>
             {loading ? "Creating…" : "Create a room"}
           </button>
           <button className="btn-primary" onClick={handleFullscreen}>
@@ -166,6 +108,29 @@ export function Home({
             maxWidth: 1000,
           }}
         >
+          {crash && (
+            <div
+              role="alert"
+              className="card"
+              style={{
+                width: "100%",
+                maxWidth: 720,
+                padding: 24,
+                textAlign: "left",
+                border: "2px solid var(--byoc-error)",
+              }}
+            >
+              <p style={{ margin: 0, fontWeight: 700 }}>
+                {crash.gameName} {CRASH_TEXT[crash.reason]} and was stopped.
+              </p>
+              <p style={{ margin: "8px 0 0" }}>Everyone is still in the room: choose a game.</p>
+              <details style={{ marginTop: 12, color: "var(--byoc-mist-2)", fontSize: 16 }}>
+                <summary>Details for the developer</summary>
+                <pre style={{ whiteSpace: "pre-wrap", marginTop: 8 }}>{crash.message}</pre>
+              </details>
+            </div>
+          )}
+
           <div className="card" style={{ width: "100%" }}>
             <RoomCode code={created.code} />
           </div>
@@ -207,22 +172,15 @@ export function Home({
                   <p style={{ color: "var(--byoc-mist-2)", margin: "8px 0" }}>
                     {selectedGame.description}
                   </p>
-                  <p style={{ fontSize: 13, color: "var(--byoc-mist-2)", margin: 0 }}>
-                    {selectedGame.players.min}–{selectedGame.players.max} players ·{" "}
-                    {selectedGame.durationMinutes} min
-                  </p>
+                  <GameFacts game={selectedGame} />
                 </div>
               </div>
               <div style={{ display: "flex", gap: 12 }}>
                 <button
                   className="btn-primary"
-                  disabled={!canStart}
-                  onClick={() => startGame(created.code, selectedGame.id)}
-                  title={
-                    canStart
-                      ? undefined
-                      : `Need ${selectedGame.players.min}–${selectedGame.players.max} players`
-                  }
+                  disabled={blocked !== null}
+                  aria-describedby={blocked ? "start-blocked" : undefined}
+                  onClick={() => onPlay(selectedGame.id)}
                 >
                   Start game
                 </button>
@@ -230,6 +188,11 @@ export function Home({
                   Change game
                 </button>
               </div>
+              {blocked && (
+                <p id="start-blocked" style={{ color: "var(--byoc-mist-2)", margin: 0 }}>
+                  {blocked}
+                </p>
+              )}
             </>
           ) : (
             <button className="btn-primary" onClick={onBrowseGames}>
@@ -250,6 +213,8 @@ export function Home({
             </h2>
             <PlayersList players={players} hostId={hostId} />
           </div>
+
+          {devMode && <DevPanel code={created.code} playerCount={players.length} />}
         </section>
       )}
     </main>
