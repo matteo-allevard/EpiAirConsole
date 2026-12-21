@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Text filter (E11-04): the server refuses an offensive nickname, even glued to other words or digits (`GrosConnard69`), and hides offensive words in text inputs with `*` before the game gets them; it sees through case, accents, repeated letters, lookalike characters and separators (`c0nn4rd`, `f.u.c.k`). French and English list, documented in `docs/technical/text-filter.md`
 - Controller components in `@byoc/ui`: button, d-pad and joystick, usable with touch, keyboard and screen readers; the joystick sends at most 30 messages per second, only when it moves (E6-01, E6-02)
 - Controller layout types and validators in `@byoc/protocol`; the server rejects a game with an invalid layout and any input that does not match the current layout
 - The controller behaves like an app: screen kept on, full screen at the first tap, orientation lock or "turn your phone" screen, no accidental zoom, scroll or text selection, web app manifest (E5-02)

@@ -530,6 +530,25 @@ describe("acceptInput", () => {
     });
   });
 
+  it("hides offensive words of a text before the game gets it", () => {
+    const withText = {
+      id: "chat",
+      components: [{ id: "say", type: "text" as const, label: "Message", maxLength: 60 }],
+    };
+    expect(
+      acceptInput(withText, "p1", { componentId: "say", value: { text: "gg connard" } })
+    ).toEqual({
+      ok: true,
+      event: { playerId: "p1", componentId: "say", value: { text: "gg *******" } },
+    });
+    expect(
+      acceptInput(withText, "p1", { componentId: "say", value: { text: "I have one!" } })
+    ).toEqual({
+      ok: true,
+      event: { playerId: "p1", componentId: "say", value: { text: "I have one!" } },
+    });
+  });
+
   it("explains why it rejects a disabled component, a missing layout and a non-object", () => {
     expect(acceptInput(layout, "p1", { componentId: "off", value: { pressed: true } })).toEqual({
       ok: false,

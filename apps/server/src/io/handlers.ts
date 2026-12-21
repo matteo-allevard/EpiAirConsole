@@ -1,6 +1,7 @@
 import type { Server, Socket } from "socket.io";
 import type { RoomManager } from "../rooms/manager";
 import { ControllerStore } from "../games/controllers";
+import { maskBlockedWords } from "../moderation/text-filter";
 import {
   EVENTS,
   checkInput,
@@ -30,7 +31,8 @@ export type AcceptedInput = { ok: true; event: PlayerInputEvent } | { ok: false;
 /**
  * Checks an input against the layout the player currently has (ADR 0005, §1): the component
  * must exist, be enabled and visible, and the value must match its type. Returns the event to
- * forward to the console with known fields only, or the reason of the refusal.
+ * forward to the console with known fields only, offensive words of a text hidden (E11-04),
+ * or the reason of the refusal.
  */
 export function acceptInput(
   layout: ControllerLayout | undefined,
@@ -45,12 +47,15 @@ export function acceptInput(
   >;
   const result = checkInput(layout, componentId, value);
   if (!result.ok) return result;
+  // The game shows texts on the TV: the filter runs here, never in the game.
+  const clean =
+    "text" in result.value ? { text: maskBlockedWords(result.value.text) } : result.value;
   return {
     ok: true,
     event: {
       playerId,
       componentId: componentId as string,
-      value: result.value,
+      value: clean,
       ...(typeof sentAt === "number" && Number.isFinite(sentAt) ? { sentAt } : {}),
     },
   };

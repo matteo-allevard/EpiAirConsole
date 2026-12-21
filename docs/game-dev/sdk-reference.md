@@ -112,7 +112,7 @@ A new layout replaces the previous one on those phones. A phone without a layout
 | `dpad` | | `{ direction: "up" \| "down" \| "left" \| "right" \| null }`, `null` when released |
 | `joystick` | | `{ x, y }`, each from -1 to 1, `y` is -1 at the top |
 | `choice` | `options` (2 to 12 strings) | `{ index }` in `options` |
-| `text` | `maxLength?` (1 to 200, default 200), `placeholder?` | `{ text }` |
+| `text` | `maxLength?` (1 to 200, default 200), `placeholder?` | `{ text }`, offensive words already replaced with `*` by the server ([text filter](../technical/text-filter.md)) |
 | `touch`, `draw` | | `{ points: [{ x, y }] }`, 1 to 64 points from 0 to 1, from the top left corner |
 | `motion` | | `{ alpha, beta, gamma }`, the phone's orientation in degrees (0 to 360, -180 to 180, -90 to 90) |
 | `label` | `text` | Nothing |
