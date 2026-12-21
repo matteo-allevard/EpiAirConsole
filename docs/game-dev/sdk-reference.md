@@ -1,6 +1,6 @@
 # SDK reference
 
-> **Partial (Sprint 2).** This page documents what `@byoc/sdk` does today: connecting to the console, following the players (E7-02), giving each player a controller and receiving their inputs (E7-03). Feedback, lifecycle and accessibility options follow the plan of [ADR 0005](../adr/0005-sdk-architecture.md) and are added here as they are built.
+> **Partial.** This page documents what `@byoc/sdk` does today: connecting to the console, following the players (E7-02), giving each player a controller and receiving their inputs (E7-03), the game lifecycle with turns, scores, achievements and the end of the game (E7-05), and the health checks that stop a broken game (E7-07). Feedback and accessibility options follow the plan of [ADR 0005](../adr/0005-sdk-architecture.md) and are added here as they are built.
 
 A game is a static web page run in a sandboxed iframe on the console. It imports `@byoc/sdk`, the only link between the game and the platform.
 
@@ -20,6 +20,7 @@ It fails after 10 seconds without an answer, for example when you open the game'
 | --- | --- | --- |
 | `bridge` | `postMessage` with the console | Pass your own `Bridge` to unit-test your game without a console (see [Testing a game](#testing-a-game)) |
 | `timeoutMs` | `10000` | How long to wait for the console |
+| `errorSource` | `window`, or `null` with your own `bridge` | Where the SDK listens for uncaught errors to report them (see [Health checks](#health-checks)). Pass `null` to turn this off |
 
 ## Players
 
@@ -135,6 +136,81 @@ Each input is one action of one player on one component of their layout. `compon
 
 The server checks every input before it reaches your game: the player has a layout, the component is in it, it is neither disabled nor hidden, and the value matches its type. Anything else is refused and logged on the server, so your handler never needs to check the shape of `value`.
 
+## Game lifecycle
+
+```ts
+game.on("start", () => startRound());
+game.on("pause", () => stopTimers());
+game.on("resume", () => restartTimers());
+```
+
+The console sends `start` right after `connect()` resolves. Set your controllers and draw your first screen when you get it. The host can pause the game from the console at any time: the phones show "Game paused" instead of the controller, and the console drops their inputs until it resumes. Stop your timers and animations on `pause`.
+
+`game.state` tells where the game is:
+
+| State | When |
+| --- | --- |
+| `ready` | `connect()` resolved, `start` not received yet |
+| `running` | After `start`, and after `resume` |
+| `paused` | After `pause` |
+| `ended` | After `game.end()` |
+
+An event that does not match the state, such as `resume` while running, is ignored and fires no handler.
+
+### Turns
+
+```ts
+game.setTurn(currentPlayer.id); // one player
+game.setTurn([a.id, b.id]);     // several players
+game.setTurn("all");            // everyone
+game.setTurn([]);               // nobody
+```
+
+`setTurn` only informs the players: their phone shows "Your turn" and vibrates once, and the console shows whose turn it is. It does not block anyone. To stop the other players from acting, give them a layout without the buttons, or with `disabled` buttons (see [Controller layouts](#controller-layouts)).
+
+### Scores
+
+```ts
+game.setScores({ [alice.id]: 120, [bob.id]: 80 });
+```
+
+Send the scores that changed, or all of them. The console keeps the last score of each player and shows them on the results screen. A score must be a finite number; it may be negative.
+
+### Achievements
+
+```ts
+game.unlockAchievement(player.id, "first-blood", "First blood");
+```
+
+The console shows a short notice ("🏆 Alice unlocked First blood") and lists the achievements on the results screen. `id` has 1 to 40 characters and `title` 1 to 60; `title` defaults to `id`.
+
+### End the game
+
+```ts
+game.end({
+  ranking: [winner.id, second.id, third.id], // the winner first
+  scores: { [winner.id]: 300, [second.id]: 120, [third.id]: 40 }, // optional
+});
+```
+
+`end` shows the results screen on the console: the ranking, the scores, the achievements, and three buttons: play again, change game, back to the lobby. Every phone shows its result ("Game over: you finished 2nd of 3 with 120 points.") and the players stay in the room. Players you leave out of `ranking` are listed as not ranked.
+
+After `end`, `setTurn`, `setScores`, `unlockAchievement` and `end` throw: the game is over and the console has unloaded it.
+
+## Health checks
+
+The console unloads a game that does not work, and everyone returns to the lobby with the room intact. The host sees why, and the phones show "The game stopped working. You are still in the room.":
+
+| Problem | Detected after |
+| --- | --- |
+| The game never calls `connect()` | 10 seconds |
+| The game stops answering, for example an infinite loop | 3 missed heartbeats, 3 to 4 seconds |
+| The game throws an uncaught error, or a promise rejects without a `catch` | At once |
+
+The SDK answers the heartbeats and reports uncaught errors on its own: you have nothing to call. The error and its stack are in the browser console of the console page (`[game-host]`) and under "Details for the developer" in the lobby. Catch the errors your game can recover from.
+
+A frozen game can only be stopped if the browser runs the game's iframe on its own thread. When it does not, the whole console page freezes with the game.
+
 ## Testing a game
 
 `connect()` takes any object that implements `Bridge`. In a unit test, give it a fake console:
@@ -163,9 +239,12 @@ deliver({
 
 deliver({ type: "input", payload: { playerId: "p1", component: "fire", value: { pressed: true } } });
 // Your input handlers have run.
+
+deliver({ type: "start", payload: {} });
+// Your start handlers have run, and game.state is "running".
 ```
 
-What your game sends, such as `setController`, goes to `bridge.send`: record it to check it.
+What your game sends, such as `setController` or `end`, goes to `bridge.send`: record it to check it. With your own bridge, the SDK does not listen for uncaught errors unless you pass `errorSource`.
 
 ## Try it in the console
 
@@ -175,6 +254,7 @@ The `games/sdk-test` game shows the players, gives each one a controller with ev
 2. Open <http://localhost:5173/dev/game-host> (development only).
 3. Add players, disconnect, reconnect and remove them, and watch the game react.
 4. Under each player, use the controller the game gave them: press the buttons, or edit a value and send it. The page checks each input like the server does and shows why it refuses one, for example the disabled "Locked" button.
+5. Try the lifecycle with the buttons of the test game's controller: "Score a point", "Pass the turn", "Unlock an achievement" and "End the game". "Throw an error" and "Freeze for 5 s" break the game on purpose, to see the health checks unload it. Pause, resume and reload the game with the buttons of the page.
 
 Pick another game in the list of the page, or open it directly with `?game=<id>`. A game appears in the list once its `manifest.json` is valid: see the [manifest reference](manifest-reference.md). The controller simulator of the developer mode (E7-01) will replace this page.
 
@@ -189,7 +269,16 @@ The game and the console exchange `postMessage` messages in an envelope `{ byoc:
 | `players` | console → game | `{ players }`, each time the list changes |
 | `setController` | game → console | `{ target: "all" \| ids, layout }` |
 | `input` | console → game | `{ playerId, component, value }` |
+| `start`, `pause`, `resume` | console → game | `{}` |
+| `heartbeat` | both ways | `{ seq }`, sent every second by the console and echoed by the SDK |
+| `setTurn` | game → console | `{ playerIds }` |
+| `setScores` | game → console | `{ scores }`, by player id |
+| `achievement` | game → console | `{ playerId, id, title }` |
+| `end` | game → console | `{ ranking, scores }` |
+| `error` | game → console | `{ message }`, an uncaught error, at most 500 characters |
 
 The console only reads messages whose source is the game's iframe, and rejects and logs any message that breaks the contract, without stopping the game. The SDK turns each new list into the events above.
 
 A layout travels game → console → server → the targeted phones only (`controller:set`, then `controller:layout`). The server keeps each player's current layout. An input travels phone → server, which checks it against that layout, → console → game (`player:input`). The layout schema and the input checks are in `packages/protocol/controller.ts`, shared by the SDK, the console and the server.
+
+The console tells the server about the game's state with `game:status` (`{ paused, turn }`), and each phone gets its own `player:status` (`{ paused, yourTurn }`). When the game ends, the console sends `game:end` with the results; when the host stops it, or the console unloads it, `game:stop` with the reason `stopped` or `crashed`. The server keeps only the players of the room in the results, and each phone gets `player:game-over` with its reason, rank and score.

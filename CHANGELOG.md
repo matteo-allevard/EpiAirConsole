@@ -33,6 +33,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Game manifest (E7-04): schema and validator in `@byoc/protocol`, with fixed lists of components, sensors, requirements, iframe permissions and accessibility features; the console builds its game catalog from `games/*/manifest.json`, leaves out an invalid game and says why, and builds each game into `dist/games/<id>/`. Adding a game is adding its folder
 - Game manifest reference for game developers (`docs/game-dev/manifest-reference.md`)
 - Player inputs (E7-03): `game.setController()` gives a layout to every player, one or several, and `game.on("input")` receives each player's actions (buttons, D-pad, joystick, choices, text, touch, drawing, motion); the layout schema and the input checks in `@byoc/protocol`; the server keeps each player's layout, sends it to their phone only and refuses any input that does not match it; the preview page simulates each player's controller
+- Game lifecycle (E7-05): `game.on("start" | "pause" | "resume")`, `game.state`, `game.setTurn()`, `game.setScores()`, `game.unlockAchievement()` and `game.end()` in `@byoc/sdk`; the host pauses and resumes the game from the console, the phones show "Game paused" or "Your turn" (with a short vibration), and achievements appear as a notice on the console
+- Results screen (E4-04): ranking, scores and achievements at the end of a game, with "Play again", "Change game" and "Back to the lobby", without the players reconnecting; each phone shows its own rank and score
+- Game health checks (E7-07): the console unloads a game that does not call `connect()` within 10 seconds, misses 3 heartbeats in a row or throws an uncaught error; the SDK answers the heartbeats and reports uncaught errors on its own
+- Back to the lobby after a crash (E4-05): the players stay in the room, the host sees which game stopped and why (with details for the developer), and the phones say the game stopped working
+- Game catalog (E4-03): each card shows the players, duration, needs and accessibility features read from the manifest, with a "Play" button that starts the game in one click; a game can only start when the number of players in the room fits its manifest, and the console says why when it cannot
+- `games/sdk-test` buttons to score, pass the turn, unlock an achievement, end the game, throw an error and freeze, and pause, resume and reload buttons on the preview page (`/dev/game-host`)
 - ESLint (with accessibility rules), Prettier, and Git hooks that lint staged files and check commit messages (Conventional Commits)
 - GitHub Actions CI on every pull request: lint, format, typecheck, tests with coverage thresholds, build, dependency audit, Docker image build and PR title check
 - HTTP test for room creation (`POST /api/rooms`)
@@ -67,6 +73,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The console runs a game from its manifest: the iframe loads the `entry` page and only gets the sandbox permissions the manifest lists; the preview page (`/dev/game-host`) lists the games of the catalog and the folders left out
 - Render serves `/games/*` with `Access-Control-Allow-Origin: *` and redeploys the console when `games/`, `packages/sdk/` or `packages/ui/` change
 - Phones get their own layout through `controller:layout` (or `null` for the waiting screen) instead of the game's single layout in `game:started`; the demo game's layout also goes through the server's layout store, so its inputs are checked like a real game's
+- `game:stop` takes a reason (`stopped` or `crashed`), and a room's running game keeps its pause state and whose turn it is, so a player who joins during a game gets them too
+- The console's room logic moved to a `useConsoleRoom` hook; the lobby only shows the room and the selected game
 - Layouts may use every component of ADR 0005 §5 (`choice`, `text`, `touch`, `draw`, `motion`, `list`, `image`, `timer` too); the phone draws `label`, `button`, `dpad` and `joystick` for now
 
 ### Fixed
@@ -75,5 +83,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A phone stays in the room when a game stops: it shows the waiting screen instead of the join form (which made it join a second time)
 - Simulated controllers are numbered 1, 2, 3… and reuse the number of a removed one, instead of jumping by two
 - Players already in the room now receive the game's controller when the game starts, not only players who join afterwards
+- The developer mode panel (`?dev`) and the preview page (`/dev/game-host`) are back on the console after the game catalog rework
 
 [Unreleased]: https://github.com/matteo-allevard/EpiAirConsole/commits/main
