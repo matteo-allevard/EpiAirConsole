@@ -31,3 +31,5 @@ export {
 } from "./input-math";
 export { enterFullscreen, isWrongOrientation, lockOrientation, requestWakeLock } from "./device";
 export type { Orientation } from "./device";
+export { browserFeedbackDevice, playFeedback, vibrationLength } from "./feedback";
+export type { FeedbackDevice } from "./feedback";

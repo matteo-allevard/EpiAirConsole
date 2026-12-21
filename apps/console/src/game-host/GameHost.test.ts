@@ -16,6 +16,7 @@ function setup(overrides: Partial<GameHostOptions> = {}) {
     onReady: vi.fn(),
     onInvalidMessage: vi.fn(),
     onSetController: vi.fn(),
+    onFeedback: vi.fn(),
     ...overrides,
   };
   const host = new GameHost(options);
@@ -142,6 +143,26 @@ describe("GameHost", () => {
       expect(options.onSetController).not.toHaveBeenCalled();
       expect(options.onInvalidMessage).toHaveBeenCalledWith(
         expect.stringMatching(/^"setController" message: invalid layout: /),
+        expect.anything()
+      );
+    });
+
+    it("passes a vibration for some players to the console, and only them (E7-06)", () => {
+      const { options, fromGame } = setup({ players: [alice, bob] });
+      const feedback = (target: unknown) =>
+        toEnvelope({ type: "feedback", payload: { target, feedback: { vibrate: [80] } } } as never);
+      fromGame(feedback(["b", "ghost"]));
+      fromGame(feedback("all"));
+      expect(options.onFeedback).toHaveBeenNthCalledWith(1, {
+        playerIds: ["b"],
+        feedback: { vibrate: [80] },
+      });
+      expect(options.onFeedback).toHaveBeenNthCalledWith(2, {
+        playerIds: ["a", "b"],
+        feedback: { vibrate: [80] },
+      });
+      expect(options.onInvalidMessage).toHaveBeenCalledWith(
+        '"feedback" message: unknown player "ghost"',
         expect.anything()
       );
     });

@@ -5,6 +5,7 @@ import {
   type ControllerLayout,
   type GamePlayer,
   type PlayerInput,
+  type PlayerTarget,
 } from "@byoc/protocol";
 
 /** The parts of `window` the host listens on, so that tests can pass a fake one. */
@@ -26,6 +27,8 @@ export interface GameHostOptions {
   onInvalidMessage?: (error: string, data: unknown) => void;
   /** Called when the game gives a layout to some players: the console sends it to the server. */
   onSetController?: (request: { playerIds: string[]; layout: ControllerLayout }) => void;
+  /** Called when the game makes some phones vibrate: the console sends it to the server. */
+  onFeedback?: (request: { playerIds: string[]; feedback: { vibrate: number[] } }) => void;
 }
 
 /**
@@ -89,19 +92,31 @@ export class GameHost {
         break;
       case "setController": {
         const { target, layout } = message.payload;
-        const known = new Set(this.#players.map((player) => player.id));
-        const playerIds = target === "all" ? [...known] : target.filter((id) => known.has(id));
-        if (target !== "all" && playerIds.length < target.length) {
-          const unknown = target.filter((id) => !known.has(id));
-          this.#options.onInvalidMessage?.(
-            `"setController" message: unknown player ${unknown.map((id) => `"${id}"`).join(", ")}`,
-            event.data
-          );
-        }
+        const playerIds = this.#playerIds(message.type, target, event.data);
         if (playerIds.length > 0) this.#options.onSetController?.({ playerIds, layout });
         break;
       }
+      case "feedback": {
+        const { target, feedback } = message.payload;
+        const playerIds = this.#playerIds(message.type, target, event.data);
+        if (playerIds.length > 0) this.#options.onFeedback?.({ playerIds, feedback });
+        break;
+      }
     }
+  }
+
+  /** The players a message is for, among those the console knows; reports the others. */
+  #playerIds(type: string, target: PlayerTarget, data: unknown): string[] {
+    const known = new Set(this.#players.map((player) => player.id));
+    const playerIds = target === "all" ? [...known] : target.filter((id) => known.has(id));
+    if (target !== "all" && playerIds.length < target.length) {
+      const unknown = target.filter((id) => !known.has(id));
+      this.#options.onInvalidMessage?.(
+        `"${type}" message: unknown player ${unknown.map((id) => `"${id}"`).join(", ")}`,
+        data
+      );
+    }
+    return playerIds;
   }
 
   #send(message: ConsoleToGameMessage): void {

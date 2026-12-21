@@ -10,6 +10,8 @@ interface GameFrameProps {
   onReady?: (info: { sdkVersion: string }) => void;
   /** The game gives a layout to some players: send it to the server. */
   onSetController?: (request: { playerIds: string[]; layout: ControllerLayout }) => void;
+  /** The game makes some phones vibrate: send it to the server. */
+  onFeedback?: (request: { playerIds: string[]; feedback: { vibrate: number[] } }) => void;
   /**
    * Where the players' inputs come from, such as `onPlayerInput` of `api/socket.ts`.
    * Returns a function that stops it.
@@ -23,6 +25,7 @@ export function GameFrame({
   players,
   onReady,
   onSetController,
+  onFeedback,
   subscribeToInputs,
 }: GameFrameProps) {
   const gameId = game.id;
@@ -32,9 +35,11 @@ export function GameFrame({
   const playersRef = useRef(players);
   const onReadyRef = useRef(onReady);
   const onSetControllerRef = useRef(onSetController);
+  const onFeedbackRef = useRef(onFeedback);
   playersRef.current = players;
   onReadyRef.current = onReady;
   onSetControllerRef.current = onSetController;
+  onFeedbackRef.current = onFeedback;
 
   useEffect(() => {
     const host = new GameHost({
@@ -45,6 +50,7 @@ export function GameFrame({
       onInvalidMessage: (error, data) =>
         console.warn(`[game-host] Rejected a message from "${gameId}": ${error}`, data),
       onSetController: (request) => onSetControllerRef.current?.(request),
+      onFeedback: (request) => onFeedbackRef.current?.(request),
     });
     hostRef.current = host;
     host.start();

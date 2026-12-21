@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Private messages and targeted vibration (E7-06): `game.feedback(target, { vibrate })` makes only the targeted phones vibrate, with a yellow frame on every phone (the only cue on iPhone); the server checks the pattern and sends layouts and vibrations to the targeted phones only, tested for a secret role; the preview page shows each vibration
 - Changing the controller during the game (E6-05): documented and tested from the game to the phone, with what happens to inputs and held controls; the `sdk-test` game switches one player between two controllers
 - Touch zone and drawing on the phone (E6-04): `touch` sends the position of each finger (and `{ points: [] }` when they are lifted, now accepted by the server) and works with the arrow keys; `draw` shows the line on the phone and sends each stroke while it is drawn, at most 30 messages per second, without losing a point, in messages that join up. Both are 4:3 and in the controller demo page
 - Text field and choice on the phone (E6-03): `text` sends a message with Enter or Send, shows the characters left and keeps the keyboard open; `choice` shows 2 to 12 large answer buttons for votes, marks the picked one with a check and lets the player change their vote. A layout with a new `id` clears typed text and picked answers. Both are in the controller demo page

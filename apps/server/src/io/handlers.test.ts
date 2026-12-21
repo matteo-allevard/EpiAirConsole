@@ -65,6 +65,7 @@ describe("registerHandlers", () => {
     expect(harness.handlers.has(EVENTS.GAME_STOP)).toBe(true);
     expect(harness.handlers.has(EVENTS.PLAYER_INPUT)).toBe(true);
     expect(harness.handlers.has(EVENTS.CONTROLLER_SET)).toBe(true);
+    expect(harness.handlers.has(EVENTS.CONTROLLER_FEEDBACK)).toBe(true);
     expect(harness.handlers.has(EVENTS.PING)).toBe(true);
     expect(harness.handlers.has("disconnect")).toBe(true);
   });
@@ -476,6 +477,76 @@ describe("registerHandlers", () => {
       expect(ack.mock.calls[1]?.[0].error).toMatch(/^Invalid layout: components\[0\] \(joystick\)/);
 
       expect(() => harness.handlers.get(EVENTS.CONTROLLER_SET)!(undefined)).not.toThrow();
+      expect(harness.io.to).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("private messages (E7-06)", () => {
+    function asConsole() {
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.manager.get.mockReturnValue({
+        code: "ABCD",
+        players: [{ id: "p1" }, { id: "p2" }, { id: "p3" }],
+      });
+    }
+
+    it("shows a secret role to one player: no other phone gets it, not even in the room state", () => {
+      asConsole();
+      const secret = {
+        id: "role",
+        components: [{ id: "role", type: "label" as const, text: "You are the werewolf" }],
+      };
+
+      harness.handlers.get(EVENTS.CONTROLLER_SET)!({ playerIds: ["p2"], layout: secret });
+
+      expect(harness.io.to.mock.calls).toEqual([["player:ABCD:p2"]]);
+      expect(harness.emit.mock.calls).toEqual([[EVENTS.CONTROLLER_LAYOUT, secret]]);
+      expect(harness.controllers.get("ABCD", "p1")).toBeUndefined();
+      expect(harness.controllers.get("ABCD", "p3")).toBeUndefined();
+    });
+
+    it("makes only the targeted phones vibrate", () => {
+      asConsole();
+      const ack = vi.fn();
+
+      harness.handlers.get(EVENTS.CONTROLLER_FEEDBACK)!(
+        { playerIds: ["p1", "p3", "gone"], feedback: { vibrate: 200 } },
+        ack
+      );
+
+      expect(harness.io.to.mock.calls).toEqual([["player:ABCD:p1"], ["player:ABCD:p3"]]);
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.CONTROLLER_FEEDBACK, { vibrate: [200] });
+      expect(harness.emit).toHaveBeenCalledTimes(2);
+      expect(ack).toHaveBeenCalledWith({ ok: true, playerIds: ["p1", "p3"] });
+    });
+
+    it("refuses a vibration from a phone, bad ids or a bad pattern, without an ack too", () => {
+      const ack = vi.fn();
+      Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "p1" });
+      harness.handlers.get(EVENTS.CONTROLLER_FEEDBACK)!(
+        { playerIds: ["p2"], feedback: { vibrate: 100 } },
+        ack
+      );
+      asConsole();
+      harness.handlers.get(EVENTS.CONTROLLER_FEEDBACK)!(
+        { playerIds: "p2", feedback: { vibrate: 100 } },
+        ack
+      );
+      harness.handlers.get(EVENTS.CONTROLLER_FEEDBACK)!(
+        { playerIds: ["p2"], feedback: { vibrate: [60000] } },
+        ack
+      );
+
+      expect(ack).toHaveBeenNthCalledWith(1, {
+        ok: false,
+        error: "Only the console of a room can do this",
+      });
+      expect(ack).toHaveBeenNthCalledWith(2, {
+        ok: false,
+        error: "playerIds must be a list of player ids",
+      });
+      expect(ack.mock.calls[2]?.[0].error).toMatch(/^Invalid feedback: vibrate must be/);
+      expect(() => harness.handlers.get(EVENTS.CONTROLLER_FEEDBACK)!(undefined)).not.toThrow();
       expect(harness.io.to).not.toHaveBeenCalled();
     });
   });

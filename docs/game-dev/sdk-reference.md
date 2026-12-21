@@ -185,6 +185,35 @@ game.on("input", ({ component, value }) => {
 - To clear the phone's drawing, send a layout with a new `id`, for example at each round (`"draw-round-2"`).
 - Drawing needs sight and a finger: give players another way to play, such as guessing with a `text` or a `choice`.
 
+## Private messages and vibration
+
+A layout and a vibration go to the phones you name, and to no other: the server sends them to those phones only, and never puts them in the room state. Use it for a hand of cards, a secret role or a private hint (E7-06).
+
+```ts
+const [wolf, ...villagers] = shuffle(game.players); // shuffle: your own helper
+
+game.setController(wolf.id, {
+  id: "role",
+  components: [{ id: "role", type: "label", text: "You are the werewolf. Stay hidden." }],
+});
+game.setController(
+  villagers.map((player) => player.id),
+  { id: "role", components: [{ id: "role", type: "label", text: "You are a villager." }] }
+);
+
+game.feedback(wolf.id, { vibrate: [80, 40, 80] }); // only the wolf's phone buzzes
+```
+
+`game.feedback(target, { vibrate })` takes the same targets as `setController`:
+
+- `vibrate: 200` vibrates once for 200 ms; `vibrate: [80, 40, 80]` vibrates, pauses, vibrates (milliseconds).
+- At most 10 steps of 0 to 2000 ms each, and 5 seconds in all. Anything else throws a `TypeError`.
+- Every phone also shows a yellow frame around the screen for as long as it vibrates (between 0.15 and 1 s). iPhones cannot vibrate from a web page: there, the frame is the only cue. Never carry information by vibration alone.
+- Browsers only vibrate once the player has touched the page, which every player has done to join.
+- Sounds (`sound` in ADR 0005 §6) are not supported yet: `feedback` refuses them.
+
+The [preview page](#try-it-in-the-console) shows each vibration under the player it was for; in the `sdk-test` game, "Fire" makes that player's phone vibrate.
+
 ## Changing the controller during the game
 
 Call `setController` again whenever the game changes phase: the phones switch at once, without a reload or a reconnection. Each player can change on their own.

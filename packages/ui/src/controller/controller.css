@@ -1,4 +1,4 @@
-/* Controller components (E5-02, E6-01 to E6-04). Uses the Byoc tokens from brand/tokens.css.
+/* Controller components (E5-02, E6-01 to E6-04, E7-06). Uses the Byoc tokens from brand/tokens.css.
    Sizes are in rem so that they follow the phone's text size setting. */
 
 /* ---------- App-like behaviour (E5-02) ---------- */
@@ -342,6 +342,19 @@ body:has(.byoc-ctrl-shell) {
   border-style: dashed;
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* ---------- Vibration cue (E7-06) ---------- */
+
+/* Shown with every vibration the game asks for, and instead of it on phones that cannot
+   vibrate (iPhone). A frame, not a flash of the whole screen: no motion, nothing hidden. */
+body.byoc-ctrl-buzz::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  border: 0.5rem solid var(--byoc-sun, #ffd23f);
+  pointer-events: none;
 }
 
 /* ---------- Rotate hint ---------- */

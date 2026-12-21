@@ -207,6 +207,28 @@ export interface PlayerInput {
   value: InputValue;
 }
 
+/**
+ * What a game asks one phone to do besides showing a layout (ADR 0005 §6, E7-06): only a
+ * vibration for now. Like a layout, it reaches the targeted phones only.
+ */
+export interface Feedback {
+  /**
+   * Vibration pattern in milliseconds: vibrate, pause, vibrate… A single number vibrates once.
+   * Phones that cannot vibrate (iPhone) flash the edge of the screen instead.
+   */
+  vibrate: number | number[];
+}
+
+/** A pattern has at most this many steps (vibrations and pauses). */
+export const MAX_VIBRATION_STEPS = 10;
+/** Longest step, and longest whole pattern, in milliseconds. */
+export const MAX_VIBRATION_STEP_MS = 2000;
+export const MAX_VIBRATION_MS = 5000;
+
+export type FeedbackResult =
+  | { ok: true; feedback: { vibrate: number[] } }
+  | { ok: false; error: string };
+
 export type LayoutResult = { ok: true; layout: ControllerLayout } | { ok: false; errors: string[] };
 export type InputResult = { ok: true; value: InputValue } | { ok: false; error: string };
 
@@ -506,4 +528,32 @@ export function checkInput(
     };
   }
   return parseInputValue(component.type, value, component);
+}
+
+/** Checks a feedback sent by a game, and gives its vibration as a list of steps. */
+export function parseFeedback(value: unknown): FeedbackResult {
+  if (!isRecord(value)) return { ok: false, error: "the feedback must be an object" };
+  const unknown = Object.keys(value).filter((field) => field !== "vibrate");
+  if (unknown.length > 0) {
+    return { ok: false, error: `unknown field "${unknown[0]}": only "vibrate" is supported` };
+  }
+  const steps = typeof value.vibrate === "number" ? [value.vibrate] : value.vibrate;
+  if (
+    !Array.isArray(steps) ||
+    steps.length === 0 ||
+    steps.length > MAX_VIBRATION_STEPS ||
+    !steps.every((step) => Number.isInteger(step) && inRange(step, 0, MAX_VIBRATION_STEP_MS))
+  ) {
+    return {
+      ok: false,
+      error:
+        `vibrate must be a whole number of milliseconds from 0 to ${MAX_VIBRATION_STEP_MS}, ` +
+        `or a list of 1 to ${MAX_VIBRATION_STEPS} of them`,
+    };
+  }
+  const total = (steps as number[]).reduce((sum, step) => sum + step, 0);
+  if (total > MAX_VIBRATION_MS) {
+    return { ok: false, error: `vibrate lasts ${total} ms, more than ${MAX_VIBRATION_MS} ms` };
+  }
+  return { ok: true, feedback: { vibrate: [...(steps as number[])] } };
 }

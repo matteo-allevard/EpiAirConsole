@@ -1,7 +1,9 @@
 import {
+  parseFeedback,
   parseLayout,
   type ConsoleToGameMessage,
   type ControllerLayout,
+  type Feedback,
   type GamePlayer,
   type PlayerInput,
 } from "@byoc/protocol";
@@ -30,6 +32,15 @@ export interface ConnectOptions {
 }
 
 export const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
+
+/** `"all"` or the list of player ids of a target; throws for anything else. */
+function targetIds(method: string, target: ControllerTarget): "all" | string[] {
+  const ids = target === "all" ? "all" : typeof target === "string" ? [target] : [...target];
+  if (ids !== "all" && !ids.every((id) => typeof id === "string" && id !== "")) {
+    throw new TypeError(`${method}: target must be "all", a player id or a list of player ids`);
+  }
+  return ids;
+}
 
 function freeze(players: readonly GamePlayer[]): readonly Player[] {
   return Object.freeze(players.map((player) => Object.freeze({ ...player })));
@@ -74,17 +85,26 @@ export class Game {
    * Throws if the layout breaks the rules of the SDK reference, with every problem in the message.
    */
   setController(target: ControllerTarget, layout: ControllerLayout): void {
-    const ids = target === "all" ? "all" : typeof target === "string" ? [target] : [...target];
-    if (ids !== "all" && !ids.every((id) => typeof id === "string" && id !== "")) {
-      throw new TypeError(
-        'setController: target must be "all", a player id or a list of player ids'
-      );
-    }
+    const ids = targetIds("setController", target);
     const result = parseLayout(layout);
     if (!result.ok) {
       throw new TypeError(`setController: invalid layout\n- ${result.errors.join("\n- ")}`);
     }
     this.#bridge.send({ type: "setController", payload: { target: ids, layout: result.layout } });
+  }
+
+  /**
+   * Makes the phones of `target` vibrate, and only them (E7-06): `{ vibrate: 200 }` once, or a
+   * pattern `{ vibrate: [80, 40, 80] }` (vibrate, pause, vibrate, in milliseconds). Phones that
+   * cannot vibrate, such as iPhones, flash the edge of the screen instead; every phone flashes.
+   *
+   * Throws if the feedback breaks the rules of the SDK reference.
+   */
+  feedback(target: ControllerTarget, feedback: Feedback): void {
+    const ids = targetIds("feedback", target);
+    const result = parseFeedback(feedback);
+    if (!result.ok) throw new TypeError(`feedback: ${result.error}`);
+    this.#bridge.send({ type: "feedback", payload: { target: ids, feedback: result.feedback } });
   }
 
   /** @internal Called by the bridge with each console message. */

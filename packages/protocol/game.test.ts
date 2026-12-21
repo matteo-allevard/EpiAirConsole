@@ -161,3 +161,31 @@ describe("setController and input messages", () => {
     if (!result.ok) expect(result.error).toContain(error);
   });
 });
+
+describe("feedback messages (E7-06)", () => {
+  it("accepts a vibration for every player or for some of them, as a list of steps", () => {
+    for (const target of ["all", ["p2"]]) {
+      const message = { type: "feedback", payload: { target, feedback: { vibrate: 200 } } };
+      expect(parseGameMessage(toEnvelope(message))).toEqual({
+        ok: true,
+        message: { type: "feedback", payload: { target, feedback: { vibrate: [200] } } },
+      });
+    }
+  });
+
+  it("rejects a bad target or a bad vibration, with the reason", () => {
+    expect(
+      parseGameMessage({ byoc: 1, type: "feedback", payload: { target: "p1", feedback: {} } })
+    ).toEqual({
+      ok: false,
+      error: '"feedback" message: payload.target must be "all" or a list of player ids',
+    });
+    const result = parseGameMessage({
+      byoc: 1,
+      type: "feedback",
+      payload: { target: ["p1"], feedback: { vibrate: [-1] } },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/^"feedback" message: vibrate must be/);
+  });
+});

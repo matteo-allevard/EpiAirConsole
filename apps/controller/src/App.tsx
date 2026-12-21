@@ -5,6 +5,7 @@ import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
 import { simulatedPlayer } from "./simulated";
 import { EVENTS, type ControllerLayout } from "@byoc/protocol";
+import { browserFeedbackDevice, playFeedback } from "@byoc/ui";
 
 export function App() {
   const params = new URLSearchParams(window.location.search);
@@ -19,9 +20,14 @@ export function App() {
   useEffect(() => {
     const s = connectPlayer();
     const onLayout = (next: ControllerLayout | null) => setLayout(next);
+    // A vibration for this phone only (E7-06); the server already checked the pattern.
+    const device = browserFeedbackDevice();
+    const onFeedback = (feedback: { vibrate: number[] }) => playFeedback(feedback, device);
     s.on(EVENTS.CONTROLLER_LAYOUT, onLayout);
+    s.on(EVENTS.CONTROLLER_FEEDBACK, onFeedback);
     return () => {
       s.off(EVENTS.CONTROLLER_LAYOUT, onLayout);
+      s.off(EVENTS.CONTROLLER_FEEDBACK, onFeedback);
     };
   }, []);
 

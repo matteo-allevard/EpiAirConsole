@@ -177,6 +177,30 @@ describe("game.setController", () => {
   });
 });
 
+describe("game.feedback", () => {
+  it("sends a vibration to every player, one player or several, as a list of steps", async () => {
+    const { consoleSide, game } = await connected([alice, bob]);
+    game.feedback("all", { vibrate: 200 });
+    game.feedback("b", { vibrate: [80, 40, 80] });
+    game.feedback(["a", "b"], { vibrate: [50] });
+    expect(consoleSide.sent.slice(1)).toEqual([
+      { type: "feedback", payload: { target: "all", feedback: { vibrate: [200] } } },
+      { type: "feedback", payload: { target: ["b"], feedback: { vibrate: [80, 40, 80] } } },
+      { type: "feedback", payload: { target: ["a", "b"], feedback: { vibrate: [50] } } },
+    ]);
+  });
+
+  it("throws on a bad target or a vibration a phone could not play, and sends nothing", async () => {
+    const { consoleSide, game } = await connected();
+    expect(() => game.feedback("", { vibrate: 100 })).toThrow(/^feedback: target must be "all"/);
+    expect(() => game.feedback("a", { vibrate: [9000] })).toThrow(/^feedback: vibrate must be/);
+    expect(() => game.feedback("a", { vibrate: 100, sound: "hit" } as never)).toThrow(
+      /unknown field "sound"/
+    );
+    expect(consoleSide.sent).toHaveLength(1);
+  });
+});
+
 describe("input events", () => {
   it("passes each input to the handlers, unchangeable", async () => {
     const { consoleSide, game } = await connected();

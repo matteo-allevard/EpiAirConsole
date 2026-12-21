@@ -1,6 +1,7 @@
 // Messages between the console (game host) and a game in its sandboxed iframe.
 // See docs/adr/0005-sdk-architecture.md, sections 6 and 8.
 import {
+  parseFeedback,
   parseLayout,
   type ControllerLayout,
   type InputValue,
@@ -47,13 +48,19 @@ export interface SetControllerMessage {
   payload: { target: PlayerTarget; layout: ControllerLayout };
 }
 
+/** Game → console: make the phones of `target` vibrate (E7-06). */
+export interface FeedbackMessage {
+  type: "feedback";
+  payload: { target: PlayerTarget; feedback: { vibrate: number[] } };
+}
+
 /** Console → game: one action of one player, already checked by the server. */
 export interface InputMessage {
   type: "input";
   payload: PlayerInput;
 }
 
-export type GameToConsoleMessage = HelloMessage | SetControllerMessage;
+export type GameToConsoleMessage = HelloMessage | SetControllerMessage | FeedbackMessage;
 export type ConsoleToGameMessage = WelcomeMessage | PlayersMessage | InputMessage;
 
 /** What actually travels through postMessage. */
@@ -112,6 +119,13 @@ function parseEnvelope(
   return { ok: true, type: data.type, payload: data.payload };
 }
 
+function isPlayerTarget(target: unknown): target is PlayerTarget {
+  return (
+    target === "all" ||
+    (Array.isArray(target) && target.every((id: unknown) => typeof id === "string" && id !== ""))
+  );
+}
+
 /** Validates a message received by the console from a game. */
 export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessage> {
   const envelope = parseEnvelope(data);
@@ -126,11 +140,7 @@ export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessag
       return { ok: true, message: { type, payload: { sdkVersion: payload.sdkVersion } } };
     case "setController": {
       const { target } = payload;
-      const validTarget =
-        target === "all" ||
-        (Array.isArray(target) &&
-          target.every((id: unknown) => typeof id === "string" && id !== ""));
-      if (!validTarget) {
+      if (!isPlayerTarget(target)) {
         return {
           ok: false,
           error: '"setController" message: payload.target must be "all" or a list of player ids',
@@ -143,10 +153,19 @@ export function parseGameMessage(data: unknown): ParseResult<GameToConsoleMessag
           error: `"setController" message: invalid layout: ${layout.errors.join("; ")}`,
         };
       }
-      return {
-        ok: true,
-        message: { type, payload: { target: target as PlayerTarget, layout: layout.layout } },
-      };
+      return { ok: true, message: { type, payload: { target, layout: layout.layout } } };
+    }
+    case "feedback": {
+      const { target } = payload;
+      if (!isPlayerTarget(target)) {
+        return {
+          ok: false,
+          error: '"feedback" message: payload.target must be "all" or a list of player ids',
+        };
+      }
+      const feedback = parseFeedback(payload.feedback);
+      if (!feedback.ok) return { ok: false, error: `"feedback" message: ${feedback.error}` };
+      return { ok: true, message: { type, payload: { target, feedback: feedback.feedback } } };
     }
     default:
       return { ok: false, error: `unknown message type from the game: "${type}"` };

@@ -14,6 +14,7 @@ export type {
   Direction,
   DpadComponent,
   DrawComponent,
+  Feedback,
   ImageComponent,
   InputValue,
   InputValues,

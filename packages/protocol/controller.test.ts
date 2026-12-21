@@ -4,6 +4,8 @@ import {
   CONTROLLER_COMPONENTS,
   CONTROLLER_COMPONENT_TYPES,
   MAX_LAYOUT_COMPONENTS,
+  MAX_VIBRATION_MS,
+  parseFeedback,
   parseInputValue,
   parseLayout,
   type ControllerLayout,
@@ -269,5 +271,40 @@ describe("CONTROLLER_COMPONENT_TYPES", () => {
   it("includes the touch zone and the drawing area of E6-04", () => {
     expect(CONTROLLER_COMPONENT_TYPES).toContain("touch");
     expect(CONTROLLER_COMPONENT_TYPES).toContain("draw");
+  });
+});
+
+describe("parseFeedback", () => {
+  it("turns a vibration into a list of steps", () => {
+    expect(parseFeedback({ vibrate: 120 })).toEqual({ ok: true, feedback: { vibrate: [120] } });
+    expect(parseFeedback({ vibrate: [80, 40, 80] })).toEqual({
+      ok: true,
+      feedback: { vibrate: [80, 40, 80] },
+    });
+  });
+
+  it("refuses what a phone could not play, or should not", () => {
+    const refused = [
+      null,
+      {},
+      { vibrate: [] },
+      { vibrate: [1.5] },
+      { vibrate: [-10] },
+      { vibrate: [2001] },
+      { vibrate: Array.from({ length: 11 }, () => 10) },
+      { vibrate: "long" },
+    ];
+    for (const value of refused) expect(parseFeedback(value).ok).toBe(false);
+  });
+
+  it("caps the whole pattern, and says which fields are not supported yet", () => {
+    expect(parseFeedback({ vibrate: [2000, 0, 2000, 0, 2000] })).toEqual({
+      ok: false,
+      error: `vibrate lasts 6000 ms, more than ${MAX_VIBRATION_MS} ms`,
+    });
+    expect(parseFeedback({ vibrate: 100, sound: { id: "hit" } })).toEqual({
+      ok: false,
+      error: 'unknown field "sound": only "vibrate" is supported',
+    });
   });
 });

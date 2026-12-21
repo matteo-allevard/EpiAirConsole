@@ -5,11 +5,15 @@ import { maskBlockedWords } from "../moderation/text-filter";
 import {
   EVENTS,
   checkInput,
+  parseFeedback,
   parseLayout,
   type ConsoleSubscribeResponse,
+  type ControllerFeedbackPayload,
+  type ControllerFeedbackResponse,
   type ControllerLayout,
   type ControllerSetPayload,
   type ControllerSetResponse,
+  type Room,
   type PlayerInputEvent,
   type PlayerInputPayload,
   type PlayerJoinPayload,
@@ -76,6 +80,23 @@ export function registerHandlers(
 
   io.on("connection", (socket: Socket) => {
     const data = socket.data as SocketData;
+
+    /**
+     * For the messages a game sends through the console: the room of this console, and the
+     * targeted players who are still in it. Returns the reason of the refusal otherwise.
+     */
+    function consoleTarget(
+      playerIds: unknown
+    ): { ok: true; room: Room; present: string[] } | { ok: false; error: string } {
+      const room = data.role === "console" && data.code ? manager.get(data.code) : undefined;
+      if (!room) return { ok: false, error: "Only the console of a room can do this" };
+      if (!Array.isArray(playerIds) || !playerIds.every((id) => typeof id === "string")) {
+        return { ok: false, error: "playerIds must be a list of player ids" };
+      }
+      // Players who left in the meantime are skipped.
+      const present = playerIds.filter((id) => room.players.some((player) => player.id === id));
+      return { ok: true, room, present };
+    }
 
     socket.on(
       EVENTS.PLAYER_JOIN,
@@ -170,21 +191,38 @@ export function registerHandlers(
         const reply = (response: ControllerSetResponse) => {
           if (typeof ack === "function") ack(response);
         };
-        const room = data.role === "console" && data.code ? manager.get(data.code) : undefined;
-        if (!room) return reply({ ok: false, error: "Only the console of a room can do this" });
-
-        const { playerIds } = payload ?? {};
-        if (!Array.isArray(playerIds) || !playerIds.every((id) => typeof id === "string")) {
-          return reply({ ok: false, error: "playerIds must be a list of player ids" });
-        }
+        const target = consoleTarget(payload?.playerIds);
+        if (!target.ok) return reply(target);
         const layout = parseLayout(payload.layout);
         if (!layout.ok) {
           return reply({ ok: false, error: `Invalid layout: ${layout.errors.join("; ")}` });
         }
-        // Players who left in the meantime are skipped.
-        const present = playerIds.filter((id) => room.players.some((player) => player.id === id));
-        sendLayout(room.code, present, layout.layout);
-        reply({ ok: true, playerIds: present });
+        sendLayout(target.room.code, target.present, layout.layout);
+        reply({ ok: true, playerIds: target.present });
+      }
+    );
+
+    // The game, through the console, makes some phones vibrate: theirs only (E7-06).
+    socket.on(
+      EVENTS.CONTROLLER_FEEDBACK,
+      (
+        payload: ControllerFeedbackPayload,
+        ack?: (response: ControllerFeedbackResponse) => void
+      ) => {
+        const reply = (response: ControllerFeedbackResponse) => {
+          if (typeof ack === "function") ack(response);
+        };
+        const target = consoleTarget(payload?.playerIds);
+        if (!target.ok) return reply(target);
+        const feedback = parseFeedback(payload.feedback);
+        if (!feedback.ok) return reply({ ok: false, error: `Invalid feedback: ${feedback.error}` });
+        for (const playerId of target.present) {
+          io.to(playerChannel(target.room.code, playerId)).emit(
+            EVENTS.CONTROLLER_FEEDBACK,
+            feedback.feedback
+          );
+        }
+        reply({ ok: true, playerIds: target.present });
       }
     );
 

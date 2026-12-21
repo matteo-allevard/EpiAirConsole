@@ -3,7 +3,9 @@ import {
   EVENTS,
   type ConsoleSubscribeResponse,
   type ControllerLayout,
+  type ControllerFeedbackResponse,
   type ControllerSetResponse,
+  type Feedback,
   type GameLayout,
   type PlayerInputEvent,
   type Room,
@@ -87,5 +89,15 @@ export function setController(
 ): Promise<ControllerSetResponse> {
   return new Promise((resolve) => {
     connect().emit(EVENTS.CONTROLLER_SET, { playerIds, layout }, resolve);
+  });
+}
+
+/** Makes some phones vibrate, for a game (E7-06). The server sends it to those phones only. */
+export function sendFeedback(
+  playerIds: string[],
+  feedback: Feedback
+): Promise<ControllerFeedbackResponse> {
+  return new Promise((resolve) => {
+    connect().emit(EVENTS.CONTROLLER_FEEDBACK, { playerIds, feedback }, resolve);
   });
 }

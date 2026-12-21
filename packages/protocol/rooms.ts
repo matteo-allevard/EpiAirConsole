@@ -1,4 +1,4 @@
-import type { ControllerInputValue, ControllerLayout } from "./controller";
+import type { ControllerInputValue, ControllerLayout, Feedback } from "./controller";
 
 export interface Player {
   id: string;
@@ -45,6 +45,8 @@ export const EVENTS = {
   CONTROLLER_SET: "controller:set",
   /** Server → one phone: the layout to show, or null for the waiting screen. */
   CONTROLLER_LAYOUT: "controller:layout",
+  /** Console → server (`ControllerFeedbackPayload`) → targeted phones (`Feedback`): a vibration. */
+  CONTROLLER_FEEDBACK: "controller:feedback",
   /** Developer mode: the server answers with the same value, to measure the round trip. */
   PING: "dev:ping",
 } as const;
@@ -56,7 +58,8 @@ export interface PlayerJoinPayload {
 }
 
 export type PlayerJoinResponse =
-  { ok: true; playerId: string; isHost: boolean } | { ok: false; error: string };
+  | { ok: true; playerId: string; isHost: boolean }
+  | { ok: false; error: string };
 
 export type ConsoleSubscribeResponse = { ok: true; room: Room } | { ok: false; error: string };
 
@@ -84,4 +87,15 @@ export interface ControllerSetPayload {
 }
 
 export type ControllerSetResponse =
-  { ok: true; playerIds: string[] } | { ok: false; error: string };
+  | { ok: true; playerIds: string[] }
+  | { ok: false; error: string };
+
+/** Console → server. The server sends the feedback to these players' phones only (E7-06). */
+export interface ControllerFeedbackPayload {
+  playerIds: string[];
+  feedback: Feedback;
+}
+
+export type ControllerFeedbackResponse =
+  | { ok: true; playerIds: string[] }
+  | { ok: false; error: string };

@@ -47,6 +47,15 @@ The touch zone and the drawing area are always 4:3 (`SURFACE_ASPECT_RATIO`) and 
 
 A layout with a new `id` starts afresh: typed text, picked answers and drawings are cleared. Sending a layout again with the same `id` updates the screen and keeps what the player is typing, for example to change a label while the player writes.
 
+### Private messages and vibration
+
+Everything a game sends to phones goes to the channel of each targeted player (`player:CODE:ID`), never to the room: a layout sent to one player (a secret role, a hand of cards) reaches that phone only, and the server does not put layouts in the room state (E7-06).
+
+A game makes phones vibrate with `game.feedback(target, { vibrate })`. The console sends `controller:feedback { playerIds, feedback }` to the server, which checks the pattern (`parseFeedback`: 1 to 10 steps of 0 to 2000 ms, 5 s in all) and sends `{ vibrate: [...] }` to those phones only. The controller app then calls `playFeedback` of `@byoc/ui`:
+
+- `navigator.vibrate(pattern)` when the browser has it (Android Chrome; never on iPhone);
+- and, on every phone, a yellow frame around the screen (`body.byoc-ctrl-buzz`) for as long as the phone vibrates, between 0.15 and 1 s. It is the only cue on iPhone, and it helps players who turned vibrations off. The frame does not move, so it needs no reduced-motion variant.
+
 ### Switching controller during a game
 
 A game changes a player's controller at any time by calling `setController` again (E6-05). Nothing reloads and the phone keeps its connection:

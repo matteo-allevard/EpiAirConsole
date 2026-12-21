@@ -22,6 +22,11 @@ function withHost(players: GamePlayer[]): GamePlayer[] {
   return players.map((player, index) => ({ ...player, isHost: index === 0 }));
 }
 
+/** "Vibration 2: 80 · 40 · 80 ms": what a simulated phone would have played. */
+function describeVibration(vibration: { steps: number[]; count: number } | undefined) {
+  return vibration ? `Vibration ${vibration.count}: ${vibration.steps.join(" · ")} ms` : "";
+}
+
 export default function GameHostPreview() {
   const [players, setPlayers] = useState<GamePlayer[]>([]);
   const [nextId, setNextId] = useState(1);
@@ -33,6 +38,10 @@ export default function GameHostPreview() {
   // What the server would keep: the layout each phone shows, then the reason of the last refusal.
   const [layouts, setLayouts] = useState<Record<string, ControllerLayout>>({});
   const [refusals, setRefusals] = useState<Record<string, string | undefined>>({});
+  // The last vibration the game asked each phone for (E7-06), and how many so far.
+  const [vibrations, setVibrations] = useState<Record<string, { steps: number[]; count: number }>>(
+    {}
+  );
   const inputListeners = useRef(new Set<(input: PlayerInputEvent) => void>());
 
   const subscribeToInputs = useCallback((listener: (input: PlayerInputEvent) => void) => {
@@ -57,6 +66,7 @@ export default function GameHostPreview() {
     setSdkVersion(null);
     setLayouts({});
     setRefusals({});
+    setVibrations({});
     const url = new URL(window.location.href);
     url.searchParams.set("game", id);
     window.history.replaceState(null, "", url);
@@ -186,6 +196,9 @@ export default function GameHostPreview() {
                 ) : (
                   <p style={{ fontSize: 14, color: "var(--byoc-mist-2)" }}>Phone disconnected.</p>
                 )}
+                <p role="status" style={{ fontSize: 14, marginTop: 8 }}>
+                  {describeVibration(vibrations[player.id])}
+                </p>
                 {refusals[player.id] && (
                   <p role="alert" style={{ fontSize: 14, marginTop: 8 }}>
                     Refused by the server: {refusals[player.id]}
@@ -207,6 +220,17 @@ export default function GameHostPreview() {
             setLayouts((current) => ({
               ...current,
               ...Object.fromEntries(playerIds.map((id) => [id, layout])),
+            }))
+          }
+          onFeedback={({ playerIds, feedback }) =>
+            setVibrations((current) => ({
+              ...current,
+              ...Object.fromEntries(
+                playerIds.map((id) => [
+                  id,
+                  { steps: feedback.vibrate, count: (current[id]?.count ?? 0) + 1 },
+                ])
+              ),
             }))
           }
           subscribeToInputs={subscribeToInputs}
