@@ -1,4 +1,4 @@
-/* Controller components (E5-02, E6-01, E6-02, E6-03). Uses the Byoc tokens from brand/tokens.css.
+/* Controller components (E5-02, E6-01 to E6-04). Uses the Byoc tokens from brand/tokens.css.
    Sizes are in rem so that they follow the phone's text size setting. */
 
 /* ---------- App-like behaviour (E5-02) ---------- */
@@ -282,6 +282,63 @@ body:has(.byoc-ctrl-shell) {
 
 .byoc-ctrl-text__field:disabled,
 .byoc-ctrl-choice__option:disabled {
+  border-style: dashed;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Touch zone and drawing area (E6-04) ---------- */
+
+.byoc-ctrl-surface {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 36rem;
+  margin: 0;
+}
+
+/* Always 4:3 (SURFACE_ASPECT_RATIO), and short enough to leave room for the rest of the layout:
+   a game draws in the same shape on the TV. The label lines up with the zone. */
+.byoc-ctrl-surface__label,
+.byoc-ctrl-surface__zone {
+  width: min(100%, calc(65dvh * 4 / 3));
+}
+
+.byoc-ctrl-surface__label {
+  margin: 0 auto 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.byoc-ctrl-surface__zone {
+  box-sizing: border-box;
+  display: block;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  padding: 0;
+  border: 2px solid var(--byoc-lilac, #b9a3f0);
+  border-radius: var(--byoc-radius-card, 20px);
+  background: var(--byoc-night-2, #2a2148);
+  /* The zone handles every touch itself: no scroll, no zoom, no back gesture on it. */
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.byoc-ctrl-surface__zone .byoc-ctrl-surface__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.byoc-ctrl-surface__zone:focus-visible {
+  outline: 3px solid var(--byoc-sun, #ffd23f);
+  outline-offset: 3px;
+}
+
+.byoc-ctrl-surface__zone:disabled,
+.byoc-ctrl-surface__zone.is-disabled {
   border-style: dashed;
   opacity: 0.5;
   cursor: not-allowed;

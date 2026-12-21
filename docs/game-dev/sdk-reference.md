@@ -113,14 +113,15 @@ A new layout replaces the previous one on those phones. A phone without a layout
 | `joystick` | | `{ x, y }`, each from -1 to 1, `y` is -1 at the top |
 | `choice` | `options` (2 to 12 strings) | `{ index }` in `options` |
 | `text` | `maxLength?` (1 to 200, default 200), `placeholder?` | `{ text }`, offensive words already replaced with `*` by the server ([text filter](../technical/text-filter.md)) |
-| `touch`, `draw` | | `{ points: [{ x, y }] }`, 1 to 64 points from 0 to 1, from the top left corner |
+| `touch` | | `{ points: [{ x, y }] }`, one point per finger from 0 to 1 from the top left corner, at most 30 times per second; `{ points: [] }` when the last finger is lifted |
+| `draw` | | `{ points: [{ x, y }] }`, 1 to 64 points of a stroke from 0 to 1 from the top left corner; see [Drawings](#drawings) |
 | `motion` | | `{ alpha, beta, gamma }`, the phone's orientation in degrees (0 to 360, -180 to 180, -90 to 90) |
 | `label` | `text` | Nothing |
 | `list` | `items` (strings) | Nothing |
 | `image` | `src` (a file of your game), `alt` | Nothing |
 | `timer` | `seconds` | Nothing |
 
-List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label`, `button`, `dpad`, `joystick`, `choice` and `text` today; the other components come with their own controller stories (E6). Until then, try them in the [preview page](#try-it-in-the-console).
+List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label`, `button`, `dpad`, `joystick`, `choice`, `text`, `touch` and `draw` today; the other components come with their own controller stories (E6). Until then, try them in the [preview page](#try-it-in-the-console).
 
 ## Player inputs
 
@@ -157,6 +158,32 @@ game.on("input", ({ playerId, component, value }) => {
 - A player may change their vote: a tap on another answer sends a new `index`. Keep the last one, and close the vote by sending the layout again with the choice `disabled`.
 - The phone sends a text only when the player presses Send or Enter, without the spaces around it and never empty. Offensive words are already replaced with `*` by the server ([text filter](../technical/text-filter.md)).
 - A layout with a new `id` starts afresh on the phone: picked answers and typed text are cleared. Give each round its own `id` (`"vote-round-2"`), and send the same `id` to update a screen without losing what a player is typing.
+
+### Drawings
+
+The phone sends each stroke while the player draws it, in several messages. Each message starts with the last point of the previous one, so draw every message as its own line and the strokes come out continuous; a message with a single point is a tap, draw it as a dot.
+
+```ts
+const LINE_WIDTH = 0.012; // share of the width, the same as on the phone
+
+game.on("input", ({ component, value }) => {
+  if (component !== "canvas" || !("points" in value)) return;
+  const [first, ...rest] = value.points;
+  if (!first) return;
+  const { width, height } = ctx.canvas; // a 4:3 canvas on the TV
+  ctx.lineWidth = width * LINE_WIDTH;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(first.x * width, first.y * height);
+  if (rest.length === 0) ctx.lineTo(first.x * width + 0.1, first.y * height); // a dot
+  for (const point of rest) ctx.lineTo(point.x * width, point.y * height);
+  ctx.stroke();
+});
+```
+
+- The drawing area and the touch zone are always 4:3 (width:height) on the phone: draw in a 4:3 area on the TV and the drawing keeps its shape.
+- To clear the phone's drawing, send a layout with a new `id`, for example at each round (`"draw-round-2"`).
+- Drawing needs sight and a finger: give players another way to play, such as guessing with a `text` or a `choice`.
 
 ## Testing a game
 
