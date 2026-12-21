@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ControllerLayout, Room, Player } from "@byoc/protocol";
+import type { ControllerLayout, GameStatusPayload, Room, Player } from "@byoc/protocol";
 import { MAX_PLAYERS, PSEUDO_MIN, PSEUDO_MAX, AVATARS } from "@byoc/protocol";
 import { generateCode } from "./codegen";
 
@@ -79,7 +79,18 @@ export class RoomManager {
     const room = this.get(code);
     if (!room) throw new Error("Room not found");
     if (room.game) throw new Error("A game is already running");
-    room.game = { name, layout };
+    room.game = { name, layout, paused: false, turn: [] };
+    return room;
+  }
+
+  /** Stores the pause and the turn of the running game. Unknown player ids are dropped. */
+  setGameStatus(code: string, status: GameStatusPayload): Room {
+    const room = this.get(code);
+    if (!room) throw new Error("Room not found");
+    if (!room.game) throw new Error("No game is running");
+    const ids = new Set(room.players.map((player) => player.id));
+    room.game.paused = status.paused;
+    room.game.turn = status.turn.filter((id) => ids.has(id));
     return room;
   }
 
