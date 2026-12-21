@@ -1,4 +1,10 @@
-import { parseManifest, satisfiesSdkRange, type GameManifest } from "@byoc/protocol";
+import {
+  parseManifest,
+  satisfiesSdkRange,
+  type AccessibilityFeature,
+  type GameManifest,
+  type Requirement,
+} from "@byoc/protocol";
 
 /** What the build found in one folder of `games/`. */
 export interface GameFolder {
@@ -100,4 +106,39 @@ export function sandboxOf(manifest: Pick<GameManifest, "permissions">): string {
 /** Where the console serves the game's entry page. */
 export function entryUrlOf(manifest: Pick<GameManifest, "id" | "entry">): string {
   return `/games/${encodeURIComponent(manifest.id)}/${manifest.entry}`;
+}
+
+/** How the catalog names what a game needs (E4-03). */
+export const REQUIREMENT_LABELS: Record<Requirement, string> = {
+  headphones: "Headphones",
+  vibration: "Vibration",
+  "motion-sensors": "Motion sensors",
+};
+
+/** How the catalog names the accessibility features of a game (E4-03). */
+export const ACCESSIBILITY_LABELS: Record<AccessibilityFeature, string> = {
+  "colour-blind": "Colour-blind friendly",
+  "text-scale": "Larger text",
+  "slow-mode": "Slow mode",
+  subtitles: "Subtitles",
+  "read-aloud": "Read aloud",
+  "no-flashing": "No flashing",
+  "reduced-motion": "Reduced motion",
+  "screen-reader": "Screen reader",
+};
+
+/**
+ * Why a game cannot start with this many players in the room, or null when it can
+ * (ADR 0005 §4: between `players.min` and `players.max`).
+ */
+export function startBlockedReason(
+  manifest: Pick<GameManifest, "players">,
+  playerCount: number
+): string | null {
+  const { min, max } = manifest.players;
+  const range = min === max ? `${min}` : `${min} to ${max}`;
+  const inRoom = `${playerCount} ${playerCount === 1 ? "player" : "players"} in the room`;
+  if (playerCount < min) return `Needs ${range} players: ${inRoom}.`;
+  if (playerCount > max) return `For ${range} players: ${inRoom}.`;
+  return null;
 }

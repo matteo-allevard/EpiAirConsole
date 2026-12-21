@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { GameManifest } from "@byoc/protocol";
-import { buildCatalog, entryUrlOf, sandboxOf, type CatalogOptions } from "./catalog";
+import { ACCESSIBILITY_FEATURES, REQUIREMENTS, type GameManifest } from "@byoc/protocol";
+import {
+  ACCESSIBILITY_LABELS,
+  REQUIREMENT_LABELS,
+  buildCatalog,
+  entryUrlOf,
+  sandboxOf,
+  startBlockedReason,
+  type CatalogOptions,
+} from "./catalog";
 
 function manifestOf(id: string, changes: Partial<GameManifest> = {}): GameManifest {
   return {
@@ -103,5 +111,28 @@ describe("entryUrlOf", () => {
     expect(entryUrlOf({ id: "echo", entry: "screen/index.html" })).toBe(
       "/games/echo/screen/index.html"
     );
+  });
+});
+
+describe("startBlockedReason", () => {
+  it("lets a game start between its minimum and maximum players", () => {
+    expect(startBlockedReason({ players: { min: 2, max: 5 } }, 2)).toBeNull();
+    expect(startBlockedReason({ players: { min: 2, max: 5 } }, 5)).toBeNull();
+  });
+
+  it("says how many players the game needs and how many are in the room", () => {
+    expect(startBlockedReason({ players: { min: 2, max: 5 } }, 1)).toBe(
+      "Needs 2 to 5 players: 1 player in the room."
+    );
+    expect(startBlockedReason({ players: { min: 2, max: 2 } }, 3)).toBe(
+      "For 2 players: 3 players in the room."
+    );
+  });
+});
+
+describe("catalog labels", () => {
+  it("names every requirement and accessibility feature a manifest may list", () => {
+    expect(Object.keys(REQUIREMENT_LABELS).sort()).toEqual([...REQUIREMENTS].sort());
+    expect(Object.keys(ACCESSIBILITY_LABELS).sort()).toEqual([...ACCESSIBILITY_FEATURES].sort());
   });
 });

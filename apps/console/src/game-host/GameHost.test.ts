@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { toEnvelope, type GamePlayer } from "@byoc/protocol";
 import { GameHost, type GameHostOptions } from "./GameHost";
 
@@ -96,10 +96,18 @@ describe("GameHost", () => {
     fromGame(hello);
     host.setPlayers([bob]);
     fromGame(hello);
-    expect(gameWindow.postMessage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: "welcome", payload: { players: [bob] } }),
-      "*"
-    );
+    const types = gameWindow.postMessage.mock.calls.map(([message]) => message);
+    expect(types.at(-2)).toMatchObject({ type: "welcome", payload: { players: [bob] } });
+    expect(types.at(-1)).toMatchObject({ type: "start" });
+  });
+
+  it("starts the game right after the welcome", () => {
+    const { gameWindow, fromGame } = setup();
+    fromGame(hello);
+    expect(gameWindow.postMessage.mock.calls.map(([message]) => message.type)).toEqual([
+      "welcome",
+      "start",
+    ]);
   });
 
   describe("controllers and inputs", () => {
@@ -154,11 +162,158 @@ describe("GameHost", () => {
       fromGame(hello);
       host.sendInput(input);
       host.sendInput({ ...input, playerId: "gone" });
-      expect(gameWindow.postMessage).toHaveBeenCalledTimes(2);
+      // welcome, start, then the one input of a known player.
+      expect(gameWindow.postMessage).toHaveBeenCalledTimes(3);
       expect(gameWindow.postMessage).toHaveBeenLastCalledWith(
         toEnvelope({ type: "input", payload: input }),
         "*"
       );
+    });
+  });
+
+  describe("lifecycle (E7-05)", () => {
+    const fromGameMessage = (type: string, payload: object) =>
+      toEnvelope({ type, payload } as never);
+    const sentTypes = (gameWindow: { postMessage: ReturnType<typeof vi.fn> }) =>
+      gameWindow.postMessage.mock.calls.map(([message]) => message.type);
+
+    it("pauses and resumes the game, and holds the inputs during the pause", () => {
+      const { host, gameWindow, fromGame } = setup();
+      fromGame(hello);
+      host.pause();
+      host.pause();
+      host.sendInput({ playerId: "a", component: "fire", value: { pressed: true } });
+      host.resume();
+      expect(sentTypes(gameWindow)).toEqual(["welcome", "start", "pause", "resume"]);
+      expect(host.paused).toBe(false);
+    });
+
+    it("keeps a pause asked before the game connects, and sends it after start", () => {
+      const { host, gameWindow, fromGame } = setup();
+      host.pause();
+      expect(gameWindow.postMessage).not.toHaveBeenCalled();
+      fromGame(hello);
+      expect(sentTypes(gameWindow)).toEqual(["welcome", "start", "pause"]);
+    });
+
+    it("passes the turn, keeping only players of the room", () => {
+      const onTurn = vi.fn();
+      const { options, fromGame } = setup({ players: [alice, bob], onTurn });
+      fromGame(hello);
+      fromGame(fromGameMessage("setTurn", { playerIds: ["b", "ghost"] }));
+      expect(onTurn).toHaveBeenCalledWith(["b"]);
+      expect(options.onInvalidMessage).toHaveBeenCalledWith(
+        '"setTurn" message: unknown player "ghost"',
+        expect.anything()
+      );
+      fromGame(fromGameMessage("setTurn", { playerIds: [] }));
+      expect(onTurn).toHaveBeenLastCalledWith([]);
+    });
+
+    it("merges the scores and passes every known score", () => {
+      const onScores = vi.fn();
+      const { fromGame } = setup({ players: [alice, bob], onScores });
+      fromGame(hello);
+      fromGame(fromGameMessage("setScores", { scores: { a: 10 } }));
+      fromGame(fromGameMessage("setScores", { scores: { b: 5, a: 12 } }));
+      expect(onScores).toHaveBeenLastCalledWith({ a: 12, b: 5 });
+    });
+
+    it("passes an achievement of a player of the room only", () => {
+      const onAchievement = vi.fn();
+      const { fromGame } = setup({ onAchievement });
+      fromGame(hello);
+      fromGame(fromGameMessage("achievement", { playerId: "a", id: "first", title: "First!" }));
+      fromGame(fromGameMessage("achievement", { playerId: "ghost", id: "first" }));
+      expect(onAchievement).toHaveBeenCalledTimes(1);
+      expect(onAchievement).toHaveBeenCalledWith({ playerId: "a", id: "first", title: "First!" });
+    });
+
+    it("ends once, with the ranking and every score, then ignores the game", () => {
+      const onEnd = vi.fn();
+      const onScores = vi.fn();
+      const { fromGame } = setup({ players: [alice, bob], onEnd, onScores });
+      fromGame(hello);
+      fromGame(fromGameMessage("setScores", { scores: { a: 3 } }));
+      fromGame(fromGameMessage("end", { ranking: ["b", "ghost", "a"], scores: { b: 7 } }));
+      expect(onEnd).toHaveBeenCalledWith({ ranking: ["b", "a"], scores: { a: 3, b: 7 } });
+      fromGame(fromGameMessage("setScores", { scores: { a: 99 } }));
+      fromGame(fromGameMessage("end", { ranking: ["a"] }));
+      expect(onEnd).toHaveBeenCalledTimes(1);
+      expect(onScores).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("health (E7-07)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("unloads a game that does not call connect() in time", () => {
+      vi.useFakeTimers();
+      const onCrash = vi.fn();
+      const { host } = setup({ onCrash });
+      host.start();
+      vi.advanceTimersByTime(9_999);
+      expect(onCrash).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(onCrash).toHaveBeenCalledWith({
+        reason: "timeout",
+        message: "The game did not call connect() within 10 s.",
+      });
+    });
+
+    it("sends a heartbeat every second and keeps a game that answers", () => {
+      vi.useFakeTimers();
+      const onCrash = vi.fn();
+      const { host, gameWindow, fromGame } = setup({ onCrash });
+      host.start();
+      fromGame(hello);
+      for (let seq = 1; seq <= 10; seq++) {
+        vi.advanceTimersByTime(1_000);
+        expect(gameWindow.postMessage).toHaveBeenLastCalledWith(
+          { byoc: 1, type: "heartbeat", payload: { seq } },
+          "*"
+        );
+        fromGame(toEnvelope({ type: "heartbeat", payload: { seq } }));
+      }
+      expect(onCrash).not.toHaveBeenCalled();
+    });
+
+    it("unloads a game that misses three heartbeats in a row, once", () => {
+      vi.useFakeTimers();
+      const onCrash = vi.fn();
+      const { host, fromGame } = setup({ onCrash });
+      host.start();
+      fromGame(hello);
+      vi.advanceTimersByTime(3_000);
+      expect(onCrash).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1_000);
+      expect(onCrash).toHaveBeenCalledWith({
+        reason: "unresponsive",
+        message: "The game missed 3 heartbeats in a row.",
+      });
+      vi.advanceTimersByTime(10_000);
+      expect(onCrash).toHaveBeenCalledTimes(1);
+    });
+
+    it("unloads a game that reports an uncaught error", () => {
+      const onCrash = vi.fn();
+      const { fromGame } = setup({ onCrash });
+      fromGame(hello);
+      fromGame(toEnvelope({ type: "error", payload: { message: "TypeError: boom" } }));
+      expect(onCrash).toHaveBeenCalledWith({ reason: "error", message: "TypeError: boom" });
+    });
+
+    it("stops every clock when the host stops", () => {
+      vi.useFakeTimers();
+      const onCrash = vi.fn();
+      const { host, fromGame } = setup({ onCrash });
+      host.start();
+      fromGame(hello);
+      host.stop();
+      vi.advanceTimersByTime(60_000);
+      expect(onCrash).not.toHaveBeenCalled();
     });
   });
 });

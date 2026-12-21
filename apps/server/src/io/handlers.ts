@@ -11,10 +11,17 @@ import {
   type ControllerSetResponse,
   type FeedbackSetPayload,
   type FeedbackSetResponse,
+  type GameEndPayload,
+  type GameResults,
+  type GameStatusPayload,
+  type GameStopPayload,
+  type PlayerGameOver,
   type PlayerInputEvent,
   type PlayerInputPayload,
   type PlayerJoinPayload,
   type PlayerJoinResponse,
+  type PlayerStatus,
+  type Room,
 } from "@byoc/protocol";
 
 interface SocketData {
@@ -58,6 +65,45 @@ export function acceptInput(
   };
 }
 
+/** What one phone shows when a game stops: the reason, and this player's place and score. */
+export function gameOverFor(
+  playerId: string,
+  reason: PlayerGameOver["reason"],
+  results?: Pick<GameResults, "ranking" | "scores">
+): PlayerGameOver {
+  const index = results ? results.ranking.indexOf(playerId) : -1;
+  const score = results?.scores[playerId];
+  return {
+    reason,
+    rank: index === -1 ? null : index + 1,
+    ranked: results?.ranking.length ?? 0,
+    score: typeof score === "number" ? score : null,
+  };
+}
+
+/**
+ * Keeps only what the server can trust in the results a game sent: players of the room, each
+ * ranked once, and finite scores (E4-04).
+ */
+export function cleanResults(room: Pick<Room, "players">, results: unknown): GameResults | null {
+  if (typeof results !== "object" || results === null) return null;
+  const { gameId, ranking, scores } = results as Partial<Record<keyof GameResults, unknown>>;
+  if (typeof gameId !== "string" || gameId === "" || !Array.isArray(ranking)) return null;
+  const ids = new Set(room.players.map((player) => player.id));
+  const cleanRanking = [
+    ...new Set(ranking.filter((id): id is string => typeof id === "string" && ids.has(id))),
+  ];
+  const cleanScores: GameResults["scores"] = {};
+  if (typeof scores === "object" && scores !== null) {
+    for (const [id, score] of Object.entries(scores)) {
+      if (ids.has(id) && typeof score === "number" && Number.isFinite(score)) {
+        cleanScores[id] = score;
+      }
+    }
+  }
+  return { gameId, ranking: cleanRanking, scores: cleanScores };
+}
+
 export function registerHandlers(
   io: Server,
   manager: RoomManager,
@@ -71,7 +117,40 @@ export function registerHandlers(
     }
   }
 
+  /** Sends each player of the room the pause and whether it is their turn. */
+  function sendStatus(room: Room, playerIds: readonly string[] = room.players.map((p) => p.id)) {
+    if (!room.game) return;
+    for (const playerId of playerIds) {
+      const status: PlayerStatus = {
+        paused: room.game.paused,
+        yourTurn: room.game.turn.includes(playerId),
+      };
+      io.to(playerChannel(room.code, playerId)).emit(EVENTS.PLAYER_STATUS, status);
+    }
+  }
+
+  /**
+   * Stops the room's game: the console learns it, every phone goes back to the waiting screen and
+   * learns why, with its own result. The players stay in the room (E4-04, E4-05).
+   */
+  function endGame(code: string, reason: PlayerGameOver["reason"], results?: GameResults) {
+    const room = manager.stopGame(code);
+    io.to(consoleRoom(room.code)).emit(EVENTS.ROOM_STATE, room);
+    io.to(consoleRoom(room.code)).emit(EVENTS.GAME_STOPPED);
+    sendLayout(room.code, controllers.clear(room.code), null);
+    for (const player of room.players) {
+      io.to(playerChannel(room.code, player.id)).emit(
+        EVENTS.PLAYER_GAME_OVER,
+        gameOverFor(player.id, reason, results)
+      );
+    }
+  }
+
   io.on("connection", (socket: Socket) => {
+    /** The room of this socket if it is its console, else undefined. */
+    const consoleOf = () =>
+      data.role === "console" && data.code ? manager.get(data.code) : undefined;
+
     const data = socket.data as SocketData;
 
     socket.on(
@@ -97,8 +176,11 @@ export function registerHandlers(
           const room = manager.get(data.code)!;
           io.to(consoleRoom(data.code)).emit(EVENTS.ROOM_STATE, room);
 
-          // Demo game: a player who joins during the game gets its layout too.
-          if (room.game) sendLayout(room.code, [player.id], room.game.layout);
+          // A player who joins during a game gets its first layout, the pause and the turn.
+          if (room.game) {
+            sendLayout(room.code, [player.id], room.game.layout);
+            sendStatus(room, [player.id]);
+          }
 
           ack({ ok: true, playerId: player.id, isHost });
         } catch (e) {
@@ -148,16 +230,31 @@ export function registerHandlers(
       }
     );
 
-    socket.on(EVENTS.GAME_STOP, ({ code }: { code: string }) => {
+    socket.on(EVENTS.GAME_STOP, ({ code, reason }: GameStopPayload) => {
       try {
-        const room = manager.stopGame(code);
-        io.to(consoleRoom(room.code)).emit(EVENTS.ROOM_STATE, room);
-        io.to(consoleRoom(room.code)).emit(EVENTS.GAME_STOPPED);
-        // Every phone goes back to the waiting screen.
-        sendLayout(room.code, controllers.clear(room.code), null);
+        endGame(code, reason === "crashed" ? "crashed" : "stopped");
       } catch {
         // ignore
       }
+    });
+
+    // The game, through the console, paused, resumed or changed the turn.
+    socket.on(EVENTS.GAME_STATUS, (payload: GameStatusPayload) => {
+      const room = consoleOf();
+      if (!room?.game) return;
+      const { paused, turn } = payload ?? {};
+      if (typeof paused !== "boolean" || !Array.isArray(turn)) return;
+      const ids = turn.filter((id): id is string => typeof id === "string");
+      sendStatus(manager.setGameStatus(room.code, { paused, turn: ids }));
+    });
+
+    // The game is over: the phones learn their result, the room stays for the next game.
+    socket.on(EVENTS.GAME_END, (payload: GameEndPayload) => {
+      const room = consoleOf();
+      if (!room?.game) return;
+      const results = cleanResults(room, payload?.results);
+      if (!results) return;
+      endGame(room.code, "ended", results);
     });
 
     // The game, through the console, gives a layout to some players.

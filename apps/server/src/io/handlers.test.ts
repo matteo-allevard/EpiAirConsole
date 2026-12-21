@@ -3,7 +3,7 @@ import type { Server, Socket } from "socket.io";
 import type { RoomManager } from "../rooms/manager";
 import { EVENTS } from "@byoc/protocol";
 import { ControllerStore } from "../games/controllers";
-import { acceptInput, registerHandlers } from "./handlers";
+import { acceptInput, cleanResults, gameOverFor, registerHandlers } from "./handlers";
 
 type Handler = (...args: unknown[]) => void;
 
@@ -40,13 +40,20 @@ function createHarness(controllers = new ControllerStore()) {
     get: vi.fn(),
     startGame: vi.fn(),
     stopGame: vi.fn(),
+    setGameStatus: vi.fn(),
     removePlayer: vi.fn(),
   };
 
   registerHandlers(io as unknown as Server, manager as unknown as RoomManager, controllers);
   connectionHandler!(socket as unknown as Socket);
 
-  return { handlers, socket, io, manager, emit, controllers };
+  /** What was emitted to one channel: each `io.to(channel)` is followed by one `emit`. */
+  const sentTo = (channel: string) =>
+    io.to.mock.calls.flatMap((call, index) =>
+      (call as unknown[])[0] === channel ? [emit.mock.calls[index]] : []
+    );
+
+  return { handlers, socket, io, manager, emit, controllers, sentTo };
 }
 
 describe("registerHandlers", () => {
@@ -104,8 +111,8 @@ describe("registerHandlers", () => {
       });
     });
 
-    it("gives the demo game's layout to a player who joins during the game", () => {
-      const game = { name: "demo", layout: fireLayout };
+    it("gives the game's first layout, the pause and the turn to a player who joins during it", () => {
+      const game = { name: "demo", layout: fireLayout, paused: true, turn: ["player-1"] };
       const room = { code: "ABCD", game };
 
       harness.manager.addPlayer.mockReturnValue({
@@ -127,6 +134,10 @@ describe("registerHandlers", () => {
       expect(harness.io.to).toHaveBeenCalledWith("player:ABCD:player-1");
       expect(harness.emit).toHaveBeenCalledWith(EVENTS.CONTROLLER_LAYOUT, fireLayout);
       expect(harness.controllers.get("ABCD", "player-1")).toBe(fireLayout);
+      expect(harness.sentTo("player:ABCD:player-1")).toContainEqual([
+        EVENTS.PLAYER_STATUS,
+        { paused: true, yourTurn: true },
+      ]);
     });
 
     it("refuses a second join on the same connection", () => {
@@ -312,6 +323,18 @@ describe("registerHandlers", () => {
       expect(harness.controllers.get("ABCD", "p1")).toBeUndefined();
     });
 
+    it("tells every phone of the room why the game stopped", () => {
+      harness.manager.stopGame.mockReturnValue({ code: "ABCD", players: [{ id: "p1" }] });
+
+      harness.handlers.get(EVENTS.GAME_STOP)!({ code: "ABCD", reason: "crashed" });
+      harness.handlers.get(EVENTS.GAME_STOP)!({ code: "ABCD", reason: "anything" });
+
+      expect(harness.sentTo("player:ABCD:p1")).toEqual([
+        [EVENTS.PLAYER_GAME_OVER, { reason: "crashed", rank: null, ranked: 0, score: null }],
+        [EVENTS.PLAYER_GAME_OVER, { reason: "stopped", rank: null, ranked: 0, score: null }],
+      ]);
+    });
+
     it("ignores errors when stopping a game", () => {
       harness.manager.stopGame.mockImplementation(() => {
         throw new Error("No active game");
@@ -320,6 +343,80 @@ describe("registerHandlers", () => {
       expect(() => {
         harness.handlers.get(EVENTS.GAME_STOP)!({ code: "ABCD" });
       }).not.toThrow();
+    });
+  });
+
+  describe("GAME_STATUS", () => {
+    const players = [{ id: "p1" }, { id: "p2" }];
+
+    it("stores the pause and the turn, and tells each phone its own status", () => {
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.manager.get.mockReturnValue({ code: "ABCD", players, game: { name: "g" } });
+      harness.manager.setGameStatus.mockReturnValue({
+        code: "ABCD",
+        players,
+        game: { name: "g", paused: false, turn: ["p2"] },
+      });
+
+      harness.handlers.get(EVENTS.GAME_STATUS)!({ paused: false, turn: ["p2", 3] });
+
+      expect(harness.manager.setGameStatus).toHaveBeenCalledWith("ABCD", {
+        paused: false,
+        turn: ["p2"],
+      });
+      expect(harness.sentTo("player:ABCD:p1")).toEqual([
+        [EVENTS.PLAYER_STATUS, { paused: false, yourTurn: false }],
+      ]);
+      expect(harness.sentTo("player:ABCD:p2")).toEqual([
+        [EVENTS.PLAYER_STATUS, { paused: false, yourTurn: true }],
+      ]);
+    });
+
+    it("ignores a socket that is not the console, a room without a game and a bad payload", () => {
+      harness.manager.get.mockReturnValue({ code: "ABCD", players, game: null });
+      harness.handlers.get(EVENTS.GAME_STATUS)!({ paused: true, turn: [] });
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.handlers.get(EVENTS.GAME_STATUS)!({ paused: true, turn: [] });
+      harness.manager.get.mockReturnValue({ code: "ABCD", players, game: { name: "g" } });
+      harness.handlers.get(EVENTS.GAME_STATUS)!({ paused: "yes", turn: [] });
+      harness.handlers.get(EVENTS.GAME_STATUS)!(undefined);
+
+      expect(harness.manager.setGameStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GAME_END", () => {
+    const players = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
+
+    it("stops the game and tells each phone its place and score", () => {
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.manager.get.mockReturnValue({ code: "ABCD", players, game: { name: "g" } });
+      harness.manager.stopGame.mockReturnValue({ code: "ABCD", players, game: null });
+
+      harness.handlers.get(EVENTS.GAME_END)!({
+        results: { gameId: "g", ranking: ["p2", "p1"], scores: { p2: 30, p1: 10 } },
+      });
+
+      expect(harness.manager.stopGame).toHaveBeenCalledWith("ABCD");
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.GAME_STOPPED);
+      expect(harness.sentTo("player:ABCD:p2")).toEqual([
+        [EVENTS.PLAYER_GAME_OVER, { reason: "ended", rank: 1, ranked: 2, score: 30 }],
+      ]);
+      expect(harness.sentTo("player:ABCD:p3")).toEqual([
+        [EVENTS.PLAYER_GAME_OVER, { reason: "ended", rank: null, ranked: 2, score: null }],
+      ]);
+    });
+
+    it("ignores a socket that is not the console, no game and results it cannot read", () => {
+      harness.manager.get.mockReturnValue({ code: "ABCD", players, game: { name: "g" } });
+      harness.handlers.get(EVENTS.GAME_END)!({ results: { gameId: "g", ranking: [] } });
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.handlers.get(EVENTS.GAME_END)!({ results: { ranking: [] } });
+      harness.handlers.get(EVENTS.GAME_END)!(undefined);
+      harness.manager.get.mockReturnValue({ code: "ABCD", players, game: null });
+      harness.handlers.get(EVENTS.GAME_END)!({ results: { gameId: "g", ranking: [] } });
+
+      expect(harness.manager.stopGame).not.toHaveBeenCalled();
     });
   });
 
@@ -542,6 +639,64 @@ describe("acceptInput", () => {
     expect(acceptInput(layout, "p1", null)).toEqual({
       ok: false,
       error: "the input must be an object",
+    });
+  });
+});
+
+describe("gameOverFor", () => {
+  const results = { ranking: ["b", "a"], scores: { a: 4 } };
+
+  it("gives a ranked player their place out of the ranked players, and their score", () => {
+    expect(gameOverFor("a", "ended", results)).toEqual({
+      reason: "ended",
+      rank: 2,
+      ranked: 2,
+      score: 4,
+    });
+    expect(gameOverFor("b", "ended", results)).toEqual({
+      reason: "ended",
+      rank: 1,
+      ranked: 2,
+      score: null,
+    });
+  });
+
+  it("gives no place without results", () => {
+    expect(gameOverFor("a", "crashed")).toEqual({
+      reason: "crashed",
+      rank: null,
+      ranked: 0,
+      score: null,
+    });
+  });
+});
+
+describe("cleanResults", () => {
+  const room = {
+    players: [
+      { id: "a", pseudo: "Al", avatar: "🦊" },
+      { id: "b", pseudo: "Bo", avatar: "🐸" },
+    ],
+  };
+
+  it("keeps the players of the room, each ranked once, and finite scores", () => {
+    expect(
+      cleanResults(room, {
+        gameId: "g",
+        ranking: ["b", "ghost", "b", 3, "a"],
+        scores: { a: 2, b: Number.NaN, ghost: 9 },
+      })
+    ).toEqual({ gameId: "g", ranking: ["b", "a"], scores: { a: 2 } });
+  });
+
+  it("refuses results without a game id or a ranking", () => {
+    expect(cleanResults(room, null)).toBeNull();
+    expect(cleanResults(room, { gameId: "", ranking: [] })).toBeNull();
+    expect(cleanResults(room, { gameId: "g" })).toBeNull();
+    expect(cleanResults(room, { gameId: "g", ranking: [] })).toEqual({
+      gameId: "g",
+      ranking: [],
+      scores: {},
     });
   });
 });

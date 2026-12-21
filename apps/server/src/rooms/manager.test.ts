@@ -160,6 +160,7 @@ describe("RoomManager — game", () => {
     });
     expect(updated.game).not.toBeNull();
     expect(updated.game?.name).toBe("demo");
+    expect(updated.game).toMatchObject({ paused: false, turn: [] });
   });
 
   it("rejects starting a second game", () => {
@@ -179,5 +180,26 @@ describe("RoomManager — game", () => {
     m.startGame(room.code, "demo", { id: "demo", components: [] });
     const stopped = m.stopGame(room.code);
     expect(stopped.game).toBeNull();
+  });
+
+  it("stores the pause and the turn, without players who are not in the room", () => {
+    const m = new RoomManager();
+    const room = m.create();
+    const { player } = m.addPlayer(room.code, "Alice", "🦊");
+    m.startGame(room.code, "demo", { id: "demo", components: [] });
+    const updated = m.setGameStatus(room.code.toLowerCase(), {
+      paused: true,
+      turn: [player.id, "ghost"],
+    });
+    expect(updated.game).toMatchObject({ paused: true, turn: [player.id] });
+  });
+
+  it("refuses a status without a room or without a game", () => {
+    const m = new RoomManager();
+    expect(() => m.setGameStatus("ZZZZ", { paused: false, turn: [] })).toThrow(/Room not found/);
+    const room = m.create();
+    expect(() => m.setGameStatus(room.code, { paused: false, turn: [] })).toThrow(
+      /No game is running/
+    );
   });
 });

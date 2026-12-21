@@ -1,5 +1,5 @@
 import type { ControllerInputValue, ControllerLayout } from "./controller";
-import type { FeedbackSpec } from "./game";
+import type { FeedbackSpec, Scores } from "./game";
 
 export interface Player {
   id: string;
@@ -15,7 +15,19 @@ export interface Room {
   createdAt: number;
   players: Player[];
   hostId: string | null;
-  game: { name: string; layout: ControllerLayout } | null;
+  game: RoomGame | null;
+}
+
+/** The game running in a room, as the server knows it. It keeps no game state (ADR 0005 §1). */
+export interface RoomGame {
+  /** The game's id in the catalog. */
+  name: string;
+  /** The layout given to the phones when the game starts, before the game sends its own. */
+  layout: ControllerLayout;
+  /** True while the host has paused the game. */
+  paused: boolean;
+  /** Ids of the players whose turn it is, display only (`game.setTurn`). */
+  turn: string[];
 }
 
 export interface CreateRoomResponse {
@@ -50,6 +62,15 @@ export const EVENTS = {
   PLAYER_FEEDBACK: "player:feedback",
 
   PLAYER_LAYOUT: "player:layout",
+
+  /** Console → server (`GameStatusPayload`): the game was paused or resumed, or the turn changed. */
+  GAME_STATUS: "game:status",
+  /** Console → server (`GameEndPayload`): the game is over, with its results. */
+  GAME_END: "game:end",
+  /** Server → one phone (`PlayerStatus`): pause and turn, as this player sees them. */
+  PLAYER_STATUS: "player:status",
+  /** Server → one phone (`PlayerGameOver`): why the game stopped and this player's result. */
+  PLAYER_GAME_OVER: "player:game-over",
 
   /** Server → one phone: the layout to show, or null for the waiting screen. */
   CONTROLLER_LAYOUT: "controller:layout",
@@ -107,3 +128,46 @@ export interface FeedbackSetPayload {
 }
 
 export type FeedbackSetResponse = { ok: true; playerIds: string[] } | { ok: false; error: string };
+
+/** Console → server: why the console stops a game. A crash tells the phones what happened (E4-05). */
+export interface GameStopPayload {
+  code: string;
+  reason?: "stopped" | "crashed";
+}
+
+/** Console → server: the status the phones show. Sent each time it changes. */
+export interface GameStatusPayload {
+  paused: boolean;
+  turn: string[];
+}
+
+/** The outcome of a game, sent by the game with `game.end()` (ADR 0005 §6, E4-04). */
+export interface GameResults {
+  /** The game's id in the catalog. */
+  gameId: string;
+  /** Player ids, the winner first. Players left out are not ranked. */
+  ranking: string[];
+  scores: Scores;
+}
+
+/** Console → server: the game is over. */
+export interface GameEndPayload {
+  results: GameResults;
+}
+
+/** Server → one phone: what the phone shows over its controller. */
+export interface PlayerStatus {
+  paused: boolean;
+  yourTurn: boolean;
+}
+
+/** Server → one phone, when a game stops: shown on the waiting screen. */
+export interface PlayerGameOver {
+  /** `ended`: the game finished; `stopped`: the host stopped it; `crashed`: the platform did. */
+  reason: "ended" | "stopped" | "crashed";
+  /** This player's place, from 1, or null when the game did not rank them. */
+  rank: number | null;
+  /** How many players the game ranked. */
+  ranked: number;
+  score: number | null;
+}
