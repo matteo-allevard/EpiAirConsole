@@ -23,6 +23,7 @@ All the documentation of Byoc lives in this folder, in Markdown, and is written 
 | [Developer mode](technical/dev-mode.md) | Controller simulator, message log, latency | Done (E7-01) |
 | [Deployment](technical/deployment.md) | Render services, URLs, environment variables, troubleshooting | Done (E1-06) |
 | [Controller](technical/controller.md) | Joining a room, rendering, sensors, mobile browser support, local HTTPS | In progress (rendering and browser support done) |
+| [Text filter](technical/text-filter.md) | What the server hides in nicknames and texts, how, limits, adding a word | Done (E11-04) |
 | [CI/CD pipeline](technical/ci-cd.md) | Checks run on every pull request, Git hooks, branch protection | Done (S1) |
 | [Architecture Decision Records](adr/README.md) | Why we chose what we chose | Ongoing |
 

@@ -68,6 +68,16 @@ describe("RoomManager — players", () => {
     expect(() => m.addPlayer(room.code, "A".repeat(21), "🦊")).toThrow(/between 2 and 20/);
   });
 
+  it("rejects an offensive pseudo, even disguised, and keeps the room unchanged", () => {
+    const m = new RoomManager();
+    const room = m.create();
+    expect(() => m.addPlayer(room.code, "Connard", "🦊")).toThrow(/nickname is not allowed/);
+    expect(() => m.addPlayer(room.code, "xX_b1tch_Xx", "🦊")).toThrow(/nickname is not allowed/);
+    expect(() => m.addPlayer(room.code, "GrosConnard69", "🦊")).toThrow(/nickname is not allowed/);
+    expect(m.get(room.code)?.players).toHaveLength(0);
+    expect(m.get(room.code)?.hostId).toBeNull();
+  });
+
   it("falls back to the first avatar if the avatar is unknown", () => {
     const m = new RoomManager();
     const room = m.create();
