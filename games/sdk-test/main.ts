@@ -48,8 +48,18 @@ const layout: ControllerLayout = {
     { type: "text", id: "message", label: "Message", maxLength: 40 },
     { type: "touch", id: "zone", label: "Touch zone" },
     { type: "draw", id: "canvas", label: "Drawing" },
+    // Lifecycle (E7-05) and health (E7-07): each press calls the SDK, the TV shows the result.
+    { type: "button", id: "point", label: "Score a point", icon: "+1" },
+    { type: "button", id: "turn", label: "Pass the turn" },
+    { type: "button", id: "trophy", label: "Unlock an achievement", icon: "🏆" },
+    { type: "button", id: "finish", label: "End the game" },
+    { type: "button", id: "crash", label: "Throw an error" },
+    { type: "button", id: "freeze", label: "Freeze for 5 s" },
   ],
 };
+
+/** How long the "freeze" button blocks the game, to trigger the heartbeat check. */
+const FREEZE_MS = 5000;
 
 function describeInput(game: Game, { playerId, component, value }: PlayerInput): string {
   const player = game.players.find((candidate) => candidate.id === playerId);
@@ -60,6 +70,46 @@ function logEvent(text: string): void {
   const item = document.createElement("li");
   item.textContent = `${new Date().toLocaleTimeString()} ${text}`;
   eventList.prepend(item);
+}
+
+/** What the lifecycle buttons of the layout do. */
+function lifecycle(game: Game, scores: Record<string, number>, playerId: string, button: string) {
+  const player = game.players.find((candidate) => candidate.id === playerId);
+  switch (button) {
+    case "point":
+      scores[playerId] = (scores[playerId] ?? 0) + 1;
+      game.setScores({ [playerId]: scores[playerId] });
+      break;
+    case "turn": {
+      const index = game.players.findIndex((candidate) => candidate.id === playerId);
+      const next = game.players[(index + 1) % game.players.length];
+      if (next) game.setTurn(next.id);
+      break;
+    }
+    case "trophy":
+      game.unlockAchievement(playerId, "tester", "Pressed the trophy button");
+      break;
+    case "finish": {
+      const ranking = game.players
+        .map((candidate) => candidate.id)
+        .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0));
+      game.end({ ranking, scores });
+      break;
+    }
+    case "crash":
+      // Thrown outside any handler, so that nothing catches it: the SDK reports it.
+      setTimeout(() => {
+        throw new Error(`Crash test asked by ${player?.pseudo ?? playerId}`);
+      });
+      break;
+    case "freeze": {
+      const until = Date.now() + FREEZE_MS;
+      while (Date.now() < until) {
+        // Busy on purpose: the game cannot answer the console's heartbeats.
+      }
+      break;
+    }
+  }
 }
 
 try {
@@ -73,7 +123,15 @@ try {
     showPlayers(game);
     game.setController(player.id, layout);
   });
-  game.on("input", (input) => logEvent(describeInput(game, input)));
+  const scores: Record<string, number> = {};
+  game.on("start", () => logEvent("The console started the game"));
+  game.on("pause", () => logEvent("Paused"));
+  game.on("resume", () => logEvent("Resumed"));
+  game.on("input", (input) => {
+    logEvent(describeInput(game, input));
+    const pressed = "pressed" in input.value && input.value.pressed;
+    if (pressed) lifecycle(game, scores, input.playerId, input.component);
+  });
   game.on("playerLeave", (player) => {
     // Still in the list: the phone lost its connection and may come back. Otherwise the seat is free.
     const kept = game.players.some((other) => other.id === player.id);
