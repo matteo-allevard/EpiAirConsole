@@ -259,4 +259,9 @@ describe("CONTROLLER_COMPONENT_TYPES", () => {
       expect(CONTROLLER_COMPONENTS).toContain(type);
     }
   });
+
+  it("includes the text field and the choice of E6-03", () => {
+    expect(CONTROLLER_COMPONENT_TYPES).toContain("text");
+    expect(CONTROLLER_COMPONENT_TYPES).toContain("choice");
+  });
 });

@@ -120,7 +120,7 @@ A new layout replaces the previous one on those phones. A phone without a layout
 | `image` | `src` (a file of your game), `alt` | Nothing |
 | `timer` | `seconds` | Nothing |
 
-List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label`, `button`, `dpad` and `joystick` today; the other components come with their own controller stories (E6). Until then, try them in the [preview page](#try-it-in-the-console).
+List the types your layouts use in the `components` of your [manifest](manifest-reference.md). The phones draw `label`, `button`, `dpad`, `joystick`, `choice` and `text` today; the other components come with their own controller stories (E6). Until then, try them in the [preview page](#try-it-in-the-console).
 
 ## Player inputs
 
@@ -134,6 +134,29 @@ game.on("input", ({ playerId, component, value }) => {
 Each input is one action of one player on one component of their layout. `component` is the component's `id`, and `value` has the shape of the table above.
 
 The server checks every input before it reaches your game: the player has a layout, the component is in it, it is neither disabled nor hidden, and the value matches its type. Anything else is refused and logged on the server, so your handler never needs to check the shape of `value`.
+
+### Votes and texts
+
+```ts
+const votes = new Map<string, number>(); // player id → index of the answer
+
+game.setController("all", {
+  id: "vote-round-1",
+  components: [
+    { id: "vote", type: "choice", label: "Who was lying?", options: ["Alice", "Bob", "Chloé"] },
+    { id: "say", type: "text", label: "Table talk", maxLength: 60 },
+  ],
+});
+
+game.on("input", ({ playerId, component, value }) => {
+  if (component === "vote" && "index" in value) votes.set(playerId, value.index);
+  if (component === "say" && "text" in value) showOnTv(playerId, value.text);
+});
+```
+
+- A player may change their vote: a tap on another answer sends a new `index`. Keep the last one, and close the vote by sending the layout again with the choice `disabled`.
+- The phone sends a text only when the player presses Send or Enter, without the spaces around it and never empty. Offensive words are already replaced with `*` by the server ([text filter](../technical/text-filter.md)).
+- A layout with a new `id` starts afresh on the phone: picked answers and typed text are cleared. Give each round its own `id` (`"vote-round-2"`), and send the same `id` to update a screen without losing what a player is typing.
 
 ## Testing a game
 

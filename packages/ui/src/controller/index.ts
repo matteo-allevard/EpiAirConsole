@@ -4,6 +4,9 @@ export type { ControllerInputHandler } from "./ControllerView";
 export { ControllerButton } from "./ControllerButton";
 export { ControllerDpad } from "./ControllerDpad";
 export { ControllerJoystick } from "./ControllerJoystick";
+export { ControllerChoice } from "./ControllerChoice";
+export { ControllerText } from "./ControllerText";
+export { charactersLeft, pickedIndex, textToSend } from "./text-choice";
 export { createChangeThrottle } from "./change-throttle";
 export type { ChangeThrottle } from "./change-throttle";
 export {

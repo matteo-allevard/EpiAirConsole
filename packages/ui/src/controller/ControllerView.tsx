@@ -4,6 +4,8 @@ import type { LayoutComponent, ControllerInputValue, ControllerLayout } from "@b
 import { ControllerButton } from "./ControllerButton";
 import { ControllerDpad } from "./ControllerDpad";
 import { ControllerJoystick } from "./ControllerJoystick";
+import { ControllerChoice } from "./ControllerChoice";
+import { ControllerText } from "./ControllerText";
 import { isWrongOrientation, lockOrientation } from "./device";
 
 export type ControllerInputHandler = (componentId: string, value: ControllerInputValue) => void;
@@ -42,12 +44,19 @@ function Component({
       return <ControllerDpad component={component} onInput={onInput} />;
     case "joystick":
       return <ControllerJoystick component={component} onInput={onInput} />;
+    case "choice":
+      return <ControllerChoice component={component} onInput={onInput} />;
+    case "text":
+      return <ControllerText component={component} onInput={onInput} />;
   }
 }
 
 /**
  * Draws a controller layout sent by a game (ADR 0005, §5) with the platform's components,
  * and reports every input with the id of the component that produced it.
+ *
+ * A layout with a new `id` starts afresh: typed text and picked answers are cleared. A layout
+ * sent again with the same `id` updates the screen and keeps what the player is typing.
  */
 export function ControllerView({ layout, onInput }: Props) {
   const portrait = usePortrait();
@@ -63,7 +72,7 @@ export function ControllerView({ layout, onInput }: Props) {
       data-layout={layout.id}
     >
       {layout.components.map((component) => (
-        <Component key={component.id} component={component} onInput={onInput} />
+        <Component key={`${layout.id}/${component.id}`} component={component} onInput={onInput} />
       ))}
       {wrongWay && (
         <div className="byoc-ctrl-rotate" role="alert">
