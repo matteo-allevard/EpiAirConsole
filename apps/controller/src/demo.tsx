@@ -27,6 +27,18 @@ const MENU: ControllerLayout = {
   ],
 };
 
+const PARTY: ControllerLayout = {
+  id: "party",
+  orientation: "portrait",
+  components: [
+    { id: "question", type: "label", text: "Who is the best liar?" },
+    { id: "vote", type: "choice", label: "Your vote", options: ["Alice", "Bob", "Chloé", "Dan"] },
+    { id: "chat", type: "text", label: "Table talk", maxLength: 60, placeholder: "Say something" },
+  ],
+};
+
+const LAYOUTS = [ARCADE, MENU, PARTY];
+
 interface Entry {
   at: number;
   componentId: string;
@@ -34,11 +46,11 @@ interface Entry {
 }
 
 function Demo() {
-  const [arcade, setArcade] = useState(true);
+  const [index, setIndex] = useState(0);
   const [log, setLog] = useState<Entry[]>([]);
   const perSecond = useRef<number[]>([]);
   const [rate, setRate] = useState(0);
-  const layout = arcade ? ARCADE : MENU;
+  const layout = LAYOUTS[index];
 
   const onInput = (componentId: string, value: ControllerInputValue) => {
     const at = performance.now();
@@ -50,7 +62,7 @@ function Demo() {
   return (
     <ControllerShell>
       <div className="demo-bar">
-        <button type="button" onClick={() => setArcade((a) => !a)}>
+        <button type="button" onClick={() => setIndex((i) => (i + 1) % LAYOUTS.length)}>
           Next layout ({layout.id})
         </button>
         <span>{rate} msg/s</span>

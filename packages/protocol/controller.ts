@@ -37,7 +37,14 @@ export type DisplayComponent = Exclude<ControllerComponent, InteractiveComponent
  * Components the phone draws today (`ControllerView` of `@byoc/ui`). The others are valid in a
  * layout, but the phone does not show them yet; they arrive with their own E6 stories.
  */
-export const CONTROLLER_COMPONENT_TYPES = ["label", "button", "dpad", "joystick"] as const;
+export const CONTROLLER_COMPONENT_TYPES = [
+  "label",
+  "button",
+  "dpad",
+  "joystick",
+  "choice",
+  "text",
+] as const;
 export type ControllerComponentType = (typeof CONTROLLER_COMPONENT_TYPES)[number];
 
 export const DIRECTIONS = ["up", "down", "left", "right"] as const;
@@ -184,6 +191,8 @@ export type ControllerInputValue = InputValue;
 export type ButtonValue = InputValues["button"];
 export type DpadValue = InputValues["dpad"];
 export type JoystickValue = InputValues["joystick"];
+export type ChoiceValue = InputValues["choice"];
+export type TextValue = InputValues["text"];
 
 /** One action of one player, as the game receives it. */
 export interface PlayerInput {

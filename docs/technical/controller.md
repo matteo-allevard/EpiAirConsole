@@ -1,6 +1,6 @@
 # Controller
 
-> Rendering and mobile browser support: done (E5-02, E6-01, E6-02). Other sections: planned. To test without a phone, see the [developer mode](dev-mode.md).
+> Rendering and mobile browser support: done (E5-02, E6-01, E6-02, E6-03). Other sections: planned. To test without a phone, see the [developer mode](dev-mode.md).
 
 ## Joining a room
 
@@ -16,6 +16,8 @@ A game describes each phone's controller as a JSON **layout** ([ADR 0005](../adr
 | `ControllerButton` | Momentary button: `{ pressed: true }` on touch, `{ pressed: false }` on release |
 | `ControllerDpad` | Directional pad: `{ direction }` while held, `{ direction: null }` on release; the finger can slide between directions |
 | `ControllerJoystick` | Analog stick: `{ x, y }` in [-1, 1], y = -1 is up; at most 30 messages per second, only when the value changes; `{ x: 0, y: 0 }` sent at once on release |
+| `ControllerText` | Text field with a Send button: Enter or Send sends `{ text }` without the spaces around it, then empties the field and keeps the keyboard open; nothing is sent for an empty field; the characters left are shown under the field. The server hides offensive words before the game gets the text ([text filter](text-filter.md)) |
+| `ControllerChoice` | Question with 2 to 12 answers, one large button each: a tap sends `{ index }` at once; the picked answer is marked with a check mark; a tap on another answer changes the vote, a tap on the picked one sends nothing |
 | `parseLayout` | Lists every problem of a layout sent by a game (missing id or label, duplicate id, unknown type or field, bad value) |
 | `checkInput` | Checks a value from a phone against the player's layout; disabled, hidden and display-only components accept nothing, and the reason of a refusal is returned |
 
@@ -24,6 +26,8 @@ Every control works with touch, a keyboard and a screen reader:
 - Buttons answer to Space and Enter; a screen reader activation sends a press and a release.
 - Each d-pad direction is a real button, labelled "Up", "Down", "Left", "Right"; arrow keys move the pad.
 - The joystick follows the arrow keys and describes itself to screen readers. Games should also offer a d-pad or buttons for players who cannot drag.
+- The text field has a visible label, the characters left are read with it, and "Sent: …" is announced after each message. Its text is at least 16 px, so iOS Safari does not zoom in on focus.
+- A choice is a group of buttons named by the question; each answer says whether it is picked (`aria-pressed`), and the picked one shows a check mark, not only a colour.
 - Touch targets are at least 44 × 44 px and sizes are in `rem`, so they grow with the phone's text size.
 
 To try every component on a phone without starting a game, run `npm run dev:host` and open `http://<your-ip>:5174/demo.html`. The page logs each input and shows the number of messages per second.
@@ -34,7 +38,9 @@ The game gives each player a layout with `setController` (see the [SDK reference
 
 The phone sends each action with `player:input { componentId, value, sentAt }`. The server checks it against the layout it sent to that phone, logs and drops it when it does not match, and passes it on to the console otherwise. `sentAt` only serves the latency of the [developer mode](dev-mode.md); the game receives `{ playerId, component, value }`.
 
-The phone draws `label`, `button`, `dpad` and `joystick` today (`CONTROLLER_COMPONENT_TYPES`). A layout may already use the other components of ADR 0005 §5: the server accepts them, but the phone does not show them until their own stories (E6).
+The phone draws `label`, `button`, `dpad`, `joystick`, `choice` and `text` today (`CONTROLLER_COMPONENT_TYPES`). A layout may already use the other components of ADR 0005 §5: the server accepts them, but the phone does not show them until their own stories (E6).
+
+A layout with a new `id` starts afresh: typed text and picked answers are cleared. Sending a layout again with the same `id` updates the screen and keeps what the player is typing, for example to change a label while the player writes.
 
 *Still to write: switching controller during a game (E6-05).*
 
