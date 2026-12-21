@@ -74,7 +74,7 @@ export function JoinRoom({ code, onJoined, autoJoin }: Props) {
             padding: 14,
             fontSize: 18,
             borderRadius: "var(--radius-button)",
-            border: "2px solid var(--byoc-night-3)",
+            border: "2px solid var(--byoc-line)",
             background: "var(--byoc-night-2)",
             color: "var(--byoc-mist)",
           }}
