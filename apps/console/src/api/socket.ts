@@ -6,7 +6,11 @@ import {
   type ControllerSetResponse,
   type FeedbackSetResponse,
   type FeedbackSpec,
+  type GameEndPayload,
   type GameLayout,
+  type GameResults,
+  type GameStatusPayload,
+  type GameStopPayload,
   type PlayerInputEvent,
   type Room,
 } from "@byoc/protocol";
@@ -93,8 +97,21 @@ export function ping(timeoutMs = 2000): Promise<number> {
   });
 }
 
-export function stopGame(code: string): void {
-  connect().emit(EVENTS.GAME_STOP, { code });
+/** Stops the room's game. `crashed` tells the phones the platform stopped it (E4-05). */
+export function stopGame(code: string, reason: GameStopPayload["reason"] = "stopped"): void {
+  const payload: GameStopPayload = { code, reason };
+  connect().emit(EVENTS.GAME_STOP, payload);
+}
+
+/** Tells the phones that the game is paused or not, and whose turn it is. */
+export function setGameStatus(status: GameStatusPayload): void {
+  connect().emit(EVENTS.GAME_STATUS, status);
+}
+
+/** The game is over: the server sends each phone its result, the room stays (E4-04). */
+export function endGame(results: GameResults): void {
+  const payload: GameEndPayload = { results };
+  connect().emit(EVENTS.GAME_END, payload);
 }
 
 /** Sends the layout a game gives to some players. The server forwards it to their phones only. */

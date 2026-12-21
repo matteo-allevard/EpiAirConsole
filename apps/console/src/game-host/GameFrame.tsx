@@ -5,9 +5,10 @@ import type {
   GameManifest,
   GamePlayer,
   PlayerInputEvent,
+  Scores,
 } from "@byoc/protocol";
 import { entryUrlOf, sandboxOf } from "./catalog";
-import { GameHost } from "./GameHost";
+import { GameHost, type Achievement, type GameCrash, type GameOutcome } from "./GameHost";
 
 interface GameFrameProps {
   /** The game to run, from the catalog. */
@@ -23,7 +24,28 @@ interface GameFrameProps {
    * Returns a function that stops it.
    */
   subscribeToInputs?: (listener: (input: PlayerInputEvent) => void) => () => void;
+  /** True while the host pauses the game. */
+  paused?: boolean;
+  onTurn?: (playerIds: string[]) => void;
+  onScores?: (scores: Scores) => void;
+  onAchievement?: (achievement: Achievement) => void;
+  /** The game called `end()`: unmount the frame and show the results. */
+  onEnd?: (outcome: GameOutcome) => void;
+  /** The game must be unloaded (E7-07): unmount the frame and go back to the lobby. */
+  onCrash?: (crash: GameCrash) => void;
 }
+
+type Callbacks = Pick<
+  GameFrameProps,
+  | "onReady"
+  | "onSetController"
+  | "onFeedback"
+  | "onTurn"
+  | "onScores"
+  | "onAchievement"
+  | "onEnd"
+  | "onCrash"
+>;
 
 /** Runs a game in a sandboxed iframe and keeps it informed of the players (ADR 0002, ADR 0005). */
 export function GameFrame({
@@ -33,30 +55,49 @@ export function GameFrame({
   onSetController,
   onFeedback,
   subscribeToInputs,
+  paused = false,
+  onTurn,
+  onScores,
+  onAchievement,
+  onEnd,
+  onCrash,
 }: GameFrameProps) {
   const gameId = game.id;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hostRef = useRef<GameHost | null>(null);
   // Read through refs, so that new props do not restart the host and reload the game.
   const playersRef = useRef(players);
-  const onReadyRef = useRef(onReady);
-  const onSetControllerRef = useRef(onSetController);
-  const onFeedbackRef = useRef(onFeedback);
+  const callbacks = useRef<Callbacks>({});
   playersRef.current = players;
-  onReadyRef.current = onReady;
-  onSetControllerRef.current = onSetController;
-  onFeedbackRef.current = onFeedback;
+  callbacks.current = {
+    onReady,
+    onSetController,
+    onFeedback,
+    onTurn,
+    onScores,
+    onAchievement,
+    onEnd,
+    onCrash,
+  };
 
   useEffect(() => {
     const host = new GameHost({
       hostWindow: window,
       getGameWindow: () => iframeRef.current?.contentWindow ?? null,
       players: playersRef.current,
-      onReady: (info) => onReadyRef.current?.(info),
+      onReady: (info) => callbacks.current.onReady?.(info),
       onInvalidMessage: (error, data) =>
         console.warn(`[game-host] Rejected a message from "${gameId}": ${error}`, data),
-      onSetController: (request) => onSetControllerRef.current?.(request),
-      onFeedback: (request) => onFeedbackRef.current?.(request),
+      onSetController: (request) => callbacks.current.onSetController?.(request),
+      onFeedback: (request) => callbacks.current.onFeedback?.(request),
+      onTurn: (playerIds) => callbacks.current.onTurn?.(playerIds),
+      onScores: (scores) => callbacks.current.onScores?.(scores),
+      onAchievement: (achievement) => callbacks.current.onAchievement?.(achievement),
+      onEnd: (outcome) => callbacks.current.onEnd?.(outcome),
+      onCrash: (crash) => {
+        console.warn(`[game-host] "${gameId}" was unloaded (${crash.reason}): ${crash.message}`);
+        callbacks.current.onCrash?.(crash);
+      },
     });
     hostRef.current = host;
     host.start();
@@ -69,6 +110,11 @@ export function GameFrame({
   useEffect(() => {
     hostRef.current?.setPlayers(players);
   }, [players]);
+
+  useEffect(() => {
+    if (paused) hostRef.current?.pause();
+    else hostRef.current?.resume();
+  }, [paused]);
 
   useEffect(
     () =>

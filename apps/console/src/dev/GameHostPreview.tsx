@@ -34,6 +34,25 @@ export default function GameHostPreview() {
   const [layouts, setLayouts] = useState<Record<string, ControllerLayout>>({});
   const [refusals, setRefusals] = useState<Record<string, string | undefined>>({});
   const inputListeners = useRef(new Set<(input: PlayerInputEvent) => void>());
+  // The lifecycle seen from the console: pause, turn, and how the game stopped.
+  const [paused, setPaused] = useState(false);
+  const [turn, setTurn] = useState<string[]>([]);
+  const [events, setEvents] = useState<string[]>([]);
+  const [stopped, setStopped] = useState<string | null>(null);
+  const [run, setRun] = useState(0);
+  const nameOf = (id: string) => players.find((player) => player.id === id)?.pseudo ?? id;
+  const log = (line: string) => setEvents((current) => [line, ...current].slice(0, 20));
+
+  function reload() {
+    setSdkVersion(null);
+    setLayouts({});
+    setRefusals({});
+    setPaused(false);
+    setTurn([]);
+    setEvents([]);
+    setStopped(null);
+    setRun((value) => value + 1);
+  }
 
   const subscribeToInputs = useCallback((listener: (input: PlayerInputEvent) => void) => {
     inputListeners.current.add(listener);
@@ -54,9 +73,7 @@ export default function GameHostPreview() {
 
   function chooseGame(id: string) {
     setGameId(id);
-    setSdkVersion(null);
-    setLayouts({});
-    setRefusals({});
+    reload();
     const url = new URL(window.location.href);
     url.searchParams.set("game", id);
     window.history.replaceState(null, "", url);
@@ -150,6 +167,30 @@ export default function GameHostPreview() {
           </section>
         )}
 
+        <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+          <button
+            className="btn-secondary"
+            onClick={() => setPaused((value) => !value)}
+            disabled={!game || stopped !== null}
+          >
+            {paused ? "Resume" : "Pause"}
+          </button>
+          <button className="btn-secondary" onClick={reload} disabled={!game}>
+            Reload the game
+          </button>
+        </div>
+        <p role="status" style={{ marginTop: 8, fontSize: 16 }}>
+          {stopped ??
+            (turn.length > 0 ? `Turn: ${turn.map(nameOf).join(", ")}` : paused ? "Paused" : "")}
+        </p>
+        {events.length > 0 && (
+          <ul style={{ marginTop: 8, paddingLeft: 20, fontSize: 14 }}>
+            {events.map((line, index) => (
+              <li key={`${index}-${line}`}>{line}</li>
+            ))}
+          </ul>
+        )}
+
         <button
           className="btn-primary"
           style={{ marginTop: 24 }}
@@ -197,11 +238,25 @@ export default function GameHostPreview() {
         </ul>
       </section>
 
-      {game && (
+      {game && stopped === null && (
         <GameFrame
-          key={game.id}
+          key={`${game.id}-${run}`}
           game={game}
           players={players}
+          paused={paused}
+          onTurn={setTurn}
+          onScores={(scores) =>
+            log(
+              `Scores: ${Object.entries(scores)
+                .map(([id, score]) => `${nameOf(id)} ${score}`)
+                .join(", ")}`
+            )
+          }
+          onAchievement={({ playerId, title }) => log(`${nameOf(playerId)} unlocked ${title}`)}
+          onEnd={({ ranking }) =>
+            setStopped(`Game over. Ranking: ${ranking.map(nameOf).join(", ") || "none"}`)
+          }
+          onCrash={({ reason, message }) => setStopped(`Unloaded (${reason}): ${message}`)}
           onReady={({ sdkVersion }) => setSdkVersion(sdkVersion)}
           onSetController={({ playerIds, layout }) =>
             setLayouts((current) => ({
