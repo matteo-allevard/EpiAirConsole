@@ -58,8 +58,7 @@ export interface PlayerJoinPayload {
 }
 
 export type PlayerJoinResponse =
-  | { ok: true; playerId: string; isHost: boolean }
-  | { ok: false; error: string };
+  { ok: true; playerId: string; isHost: boolean } | { ok: false; error: string };
 
 export type ConsoleSubscribeResponse = { ok: true; room: Room } | { ok: false; error: string };
 
@@ -87,8 +86,7 @@ export interface ControllerSetPayload {
 }
 
 export type ControllerSetResponse =
-  | { ok: true; playerIds: string[] }
-  | { ok: false; error: string };
+  { ok: true; playerIds: string[] } | { ok: false; error: string };
 
 /** Console → server. The server sends the feedback to these players' phones only (E7-06). */
 export interface ControllerFeedbackPayload {
@@ -97,5 +95,4 @@ export interface ControllerFeedbackPayload {
 }
 
 export type ControllerFeedbackResponse =
-  | { ok: true; playerIds: string[] }
-  | { ok: false; error: string };
+  { ok: true; playerIds: string[] } | { ok: false; error: string };

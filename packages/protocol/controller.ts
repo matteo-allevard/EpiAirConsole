@@ -226,8 +226,7 @@ export const MAX_VIBRATION_STEP_MS = 2000;
 export const MAX_VIBRATION_MS = 5000;
 
 export type FeedbackResult =
-  | { ok: true; feedback: { vibrate: number[] } }
-  | { ok: false; error: string };
+  { ok: true; feedback: { vibrate: number[] } } | { ok: false; error: string };
 
 export type LayoutResult = { ok: true; layout: ControllerLayout } | { ok: false; errors: string[] };
 export type InputResult = { ok: true; value: InputValue } | { ok: false; error: string };
