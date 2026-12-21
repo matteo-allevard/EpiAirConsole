@@ -69,6 +69,7 @@ export const BLOCKED_PREFIXES = [
   // French
   "encul",
   "niqu",
+  "neg",
   // English
   "bitch",
   "cunt",
