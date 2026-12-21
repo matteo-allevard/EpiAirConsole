@@ -185,6 +185,35 @@ game.on("input", ({ component, value }) => {
 - To clear the phone's drawing, send a layout with a new `id`, for example at each round (`"draw-round-2"`).
 - Drawing needs sight and a finger: give players another way to play, such as guessing with a `text` or a `choice`.
 
+## Changing the controller during the game
+
+Call `setController` again whenever the game changes phase: the phones switch at once, without a reload or a reconnection. Each player can change on their own.
+
+```ts
+// Everyone votes...
+game.setController("all", {
+  id: "vote",
+  components: [{ id: "pick", type: "choice", label: "Which track?", options: ["Desert", "Snow"] }],
+});
+
+// ...then races.
+game.setController("all", {
+  id: "race",
+  orientation: "landscape",
+  components: [
+    { id: "move", type: "joystick", label: "Steer" },
+    { id: "boost", type: "button", label: "Boost", icon: "B" },
+  ],
+});
+```
+
+- From the moment you call it, the server only accepts inputs on the new layout: a late vote on `pick` above is refused. Inputs already on their way when the layout changes may still arrive, so ignore those that no longer make sense.
+- A control that disappears sends no release: when you switch, treat every button of the old layout as released and every joystick as centred. To switch when a button is pressed, switch on its release (`pressed: false`).
+- A new `id` starts afresh on the phone (typed text, picked answers and drawings are cleared). Keep the same `id` to update a screen, for example to disable a button when it is no longer the player's turn.
+- If the layout sets an `orientation`, the phone locks it or asks the player to turn the phone.
+
+The `games/sdk-test` game shows it: its "Switch to the race controller" button changes the controller of that player only.
+
 ## Testing a game
 
 `connect()` takes any object that implements `Bridge`. In a unit test, give it a fake console:

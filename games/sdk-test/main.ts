@@ -36,10 +36,11 @@ function showPlayers(game: Game): void {
 }
 
 /** One component of each kind that sends something, to try every input. */
-const layout: ControllerLayout = {
+const everything: ControllerLayout = {
   id: "everything",
   components: [
     { id: "title", type: "label", text: "SDK test: every input is shown on the TV" },
+    { type: "button", id: "next", label: "Switch to the race controller", size: "large" },
     { type: "button", id: "fire", label: "Fire", icon: "●" },
     { type: "button", id: "locked", label: "Locked", disabled: true },
     { type: "dpad", id: "pad", label: "Direction" },
@@ -50,6 +51,26 @@ const layout: ControllerLayout = {
     { type: "draw", id: "canvas", label: "Drawing" },
   ],
 };
+
+/** A second controller, to try switching during the game (E6-05): one player at a time. */
+const race: ControllerLayout = {
+  id: "race",
+  orientation: "landscape",
+  components: [
+    { id: "title", type: "label", text: "Race controller" },
+    { type: "joystick", id: "stick", label: "Steer" },
+    { type: "button", id: "fire", label: "Boost", icon: "B" },
+    { type: "button", id: "next", label: "Back to every input" },
+  ],
+};
+
+/** The controller each player has now. */
+const current = new Map<string, ControllerLayout>();
+
+function give(game: Game, playerId: string, layout: ControllerLayout): void {
+  current.set(playerId, layout);
+  game.setController(playerId, layout);
+}
 
 function describeInput(game: Game, { playerId, component, value }: PlayerInput): string {
   const player = game.players.find((candidate) => candidate.id === playerId);
@@ -66,17 +87,27 @@ try {
   const game = await connect();
   status.textContent = "Connected to the console.";
   showPlayers(game);
-  if (game.players.length > 0) game.setController("all", layout);
+  for (const player of game.players) give(game, player.id, everything);
 
   game.on("playerJoin", (player) => {
     logEvent(`${player.pseudo} joined`);
     showPlayers(game);
-    game.setController(player.id, layout);
+    give(game, player.id, everything);
   });
-  game.on("input", (input) => logEvent(describeInput(game, input)));
+  game.on("input", (input) => {
+    logEvent(describeInput(game, input));
+    // "next" switches only this player's phone, without a reload or a reconnection.
+    if (input.component === "next" && "pressed" in input.value && !input.value.pressed) {
+      const next = current.get(input.playerId) === race ? everything : race;
+      give(game, input.playerId, next);
+      const player = game.players.find((candidate) => candidate.id === input.playerId);
+      logEvent(`${player?.pseudo ?? input.playerId} now has the "${next.id}" controller`);
+    }
+  });
   game.on("playerLeave", (player) => {
     // Still in the list: the phone lost its connection and may come back. Otherwise the seat is free.
     const kept = game.players.some((other) => other.id === player.id);
+    if (!kept) current.delete(player.id);
     logEvent(`${player.pseudo} ${kept ? "lost the connection" : "left the room"}`);
     showPlayers(game);
   });

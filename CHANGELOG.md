@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Changing the controller during the game (E6-05): documented and tested from the game to the phone, with what happens to inputs and held controls; the `sdk-test` game switches one player between two controllers
 - Touch zone and drawing on the phone (E6-04): `touch` sends the position of each finger (and `{ points: [] }` when they are lifted, now accepted by the server) and works with the arrow keys; `draw` shows the line on the phone and sends each stroke while it is drawn, at most 30 messages per second, without losing a point, in messages that join up. Both are 4:3 and in the controller demo page
 - Text field and choice on the phone (E6-03): `text` sends a message with Enter or Send, shows the characters left and keeps the keyboard open; `choice` shows 2 to 12 large answer buttons for votes, marks the picked one with a check and lets the player change their vote. A layout with a new `id` clears typed text and picked answers. Both are in the controller demo page
 - Text filter (E11-04): the server refuses an offensive nickname, even glued to other words or digits (`GrosConnard69`), and hides offensive words in text inputs with `*` before the game gets them; it sees through case, accents, repeated letters, lookalike characters and separators (`c0nn4rd`, `f.u.c.k`). French and English list, documented in `docs/technical/text-filter.md`

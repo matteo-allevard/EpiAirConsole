@@ -408,6 +408,45 @@ describe("registerHandlers", () => {
       expect(ack).toHaveBeenCalledWith({ ok: true, playerIds: ["p1"] });
     });
 
+    it("switches a phone from a vote to a joystick during the game (E6-05)", () => {
+      const store = new ControllerStore();
+      const tv = createHarness(store);
+      const phone = createHarness(store);
+      Object.assign(tv.socket.data, { role: "console", code: "ABCD" });
+      tv.manager.get.mockReturnValue({ code: "ABCD", players: [{ id: "p1" }] });
+      Object.assign(phone.socket.data, { role: "player", code: "ABCD", playerId: "p1" });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const vote = {
+        id: "vote",
+        components: [{ id: "pick", type: "choice" as const, label: "Vote", options: ["A", "B"] }],
+      };
+      const race = {
+        id: "race",
+        orientation: "landscape" as const,
+        components: [{ id: "move", type: "joystick" as const, label: "Steer" }],
+      };
+
+      tv.handlers.get(EVENTS.CONTROLLER_SET)!({ playerIds: ["p1"], layout: vote });
+      phone.handlers.get(EVENTS.PLAYER_INPUT)!({ componentId: "pick", value: { index: 1 } });
+      tv.handlers.get(EVENTS.CONTROLLER_SET)!({ playerIds: ["p1"], layout: race });
+      phone.handlers.get(EVENTS.PLAYER_INPUT)!({ componentId: "pick", value: { index: 0 } });
+      phone.handlers.get(EVENTS.PLAYER_INPUT)!({ componentId: "move", value: { x: 1, y: 0 } });
+
+      // The same connection gets both layouts, in order: no reload, no reconnection.
+      expect(tv.io.to).toHaveBeenCalledWith("player:ABCD:p1");
+      expect(tv.emit.mock.calls).toEqual([
+        [EVENTS.CONTROLLER_LAYOUT, vote],
+        [EVENTS.CONTROLLER_LAYOUT, race],
+      ]);
+      // Inputs follow the current layout: the vote is closed once the joystick is shown.
+      expect(phone.emit.mock.calls).toEqual([
+        [EVENTS.PLAYER_INPUT, { playerId: "p1", componentId: "pick", value: { index: 1 } }],
+        [EVENTS.PLAYER_INPUT, { playerId: "p1", componentId: "move", value: { x: 1, y: 0 } }],
+      ]);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/no component "pick"/));
+      warn.mockRestore();
+    });
+
     it("refuses a socket that is not the room's console", () => {
       Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "p1" });
       const ack = vi.fn();
