@@ -168,7 +168,7 @@ Every sound is synthesized by `@byoc/ui` (`createSfx`), so there is no audio fil
 | Victory | `[40, 60, 40, 60, 120]` |
 | Disconnected | `[90]` |
 
-Vibrations work on Android browsers, only when haptic feedback is on in the phone's settings. iPhone does not allow them on the web, so sound and screen must always carry the same information.
+Vibrations work on Android browsers, only when vibration is on in the phone's settings. iPhone does not allow them on the web, so sound and screen must always carry the same information.
 
 ## Usage rules
 

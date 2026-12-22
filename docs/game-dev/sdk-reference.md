@@ -250,7 +250,7 @@ game.feedback(player.id, {
 ```
 
 - The console and the server both check every feedback, and keep only the fields above. An invalid one never reaches a phone: the console logs why, without stopping the game.
-- With every vibration, the phone also shows a yellow frame around the screen for as long as it vibrates (between 0.15 and 1 s). iPhones cannot vibrate from a web page, and Android phones only vibrate when haptic feedback is on in their settings: the frame is the cue they all share. Never carry information by vibration or sound alone ([brand vibrations](../brand/README.md#controller-vibrations)).
+- With every vibration, the phone also shows a yellow frame around the screen for as long as it vibrates (between 0.15 and 1 s). iPhones cannot vibrate from a web page, and Android phones only vibrate when vibration is on in their settings: the frame is the cue they all share. Never carry information by vibration or sound alone ([brand vibrations](../brand/README.md#controller-vibrations)).
 - Each phone plays its own sounds: with headphones, only that player hears them.
 
 The [preview page](#try-it-in-the-console) logs each feedback with the players it was for. In the `sdk-test` game, "Fire" makes that player's phone vibrate.
