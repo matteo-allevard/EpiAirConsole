@@ -1,6 +1,6 @@
 # Controller
 
-> Rendering and mobile browser support: done (E5-02, E6-01, E6-02, E6-03). Other sections: planned. To test without a phone, see the [developer mode](dev-mode.md).
+> Rendering and mobile browser support: done (E5-02, E6-01 to E6-04). Other sections: planned. To test without a phone, see the [developer mode](dev-mode.md).
 
 ## Joining a room
 
@@ -18,6 +18,8 @@ A game describes each phone's controller as a JSON **layout** ([ADR 0005](../adr
 | `ControllerJoystick` | Analog stick: `{ x, y }` in [-1, 1], y = -1 is up; at most 30 messages per second, only when the value changes; `{ x: 0, y: 0 }` sent at once on release |
 | `ControllerText` | Text field with a Send button: Enter or Send sends `{ text }` without the spaces around it, then empties the field and keeps the keyboard open; nothing is sent for an empty field; the characters left are shown under the field. The server hides offensive words before the game gets the text ([text filter](text-filter.md)) |
 | `ControllerChoice` | Question with 2 to 12 answers, one large button each: a tap sends `{ index }` at once; the picked answer is marked with a check mark; a tap on another answer changes the vote, a tap on the picked one sends nothing |
+| `ControllerTouch` | Free touch zone, like a trackpad: `{ points }` with one point per finger, from 0 to 1 from the top left corner, at most 30 messages per second and only when a finger moved; `{ points: [] }` sent at once when the last finger is lifted. A finger that slides out stays on the edge. The fingers are shown as dots |
+| `ControllerDraw` | Drawing area: one finger draws, the line shows on the phone, and each stroke is sent while it is drawn: at most 30 messages per second, 64 points each, without losing a point. Each message starts with the last point of the previous one, so the game draws every message as its own line; a tap sends a single point (a dot) |
 | `parseLayout` | Lists every problem of a layout sent by a game (missing id or label, duplicate id, unknown type or field, bad value) |
 | `checkInput` | Checks a value from a phone against the player's layout; disabled, hidden and display-only components accept nothing, and the reason of a refusal is returned |
 
@@ -27,6 +29,7 @@ Every control works with touch, a keyboard and a screen reader:
 - Each d-pad direction is a real button, labelled "Up", "Down", "Left", "Right"; arrow keys move the pad.
 - The joystick follows the arrow keys and describes itself to screen readers. Games should also offer a d-pad or buttons for players who cannot drag.
 - The text field has a visible label, the characters left are read with it, and "Sent: …" is announced after each message. Its text is at least 16 px, so iOS Safari does not zoom in on focus.
+- The touch zone is a button named by its label: the arrow keys move one finger (from the centre, 5 % per press) and Escape lifts it. Drawing has no keyboard or screen reader equivalent: games must offer another way to play, such as a text or a choice.
 - A choice is a group of buttons named by the question; each answer says whether it is picked (`aria-pressed`), and the picked one shows a check mark, not only a colour.
 - Touch targets are at least 44 × 44 px and sizes are in `rem`, so they grow with the phone's text size.
 
@@ -38,9 +41,11 @@ The game gives each player a layout with `setController` (see the [SDK reference
 
 The phone sends each action with `player:input { componentId, value, sentAt }`. The server checks it against the layout it sent to that phone, logs and drops it when it does not match, and passes it on to the console otherwise. `sentAt` only serves the latency of the [developer mode](dev-mode.md); the game receives `{ playerId, component, value }`.
 
-The phone draws `label`, `button`, `dpad`, `joystick`, `choice` and `text` today (`CONTROLLER_COMPONENT_TYPES`). A layout may already use the other components of ADR 0005 §5: the server accepts them, but the phone does not show them until their own stories (E6).
+The phone draws `label`, `button`, `dpad`, `joystick`, `choice`, `text`, `touch` and `draw` today (`CONTROLLER_COMPONENT_TYPES`). A layout may already use the other components of ADR 0005 §5: the server accepts them, but the phone does not show them until their own stories (E6).
 
-A layout with a new `id` starts afresh: typed text and picked answers are cleared. Sending a layout again with the same `id` updates the screen and keeps what the player is typing, for example to change a label while the player writes.
+The touch zone and the drawing area are always 4:3 (`SURFACE_ASPECT_RATIO`) and at most 65 % of the screen height, so that a game can show a drawing on the TV with the same shape. The line of a drawing is 1.2 % of the area's width (`DRAW_LINE_WIDTH`).
+
+A layout with a new `id` starts afresh: typed text, picked answers and drawings are cleared. Sending a layout again with the same `id` updates the screen and keeps what the player is typing, for example to change a label while the player writes.
 
 *Still to write: switching controller during a game (E6-05).*
 

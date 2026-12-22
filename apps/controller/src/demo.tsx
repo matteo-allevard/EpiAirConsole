@@ -37,7 +37,26 @@ const PARTY: ControllerLayout = {
   ],
 };
 
-const LAYOUTS = [ARCADE, MENU, PARTY];
+const SKETCH: ControllerLayout = {
+  id: "sketch",
+  orientation: "portrait",
+  components: [
+    { id: "word", type: "label", text: "Draw: a lighthouse" },
+    { id: "canvas", type: "draw", label: "Your drawing" },
+    { id: "done", type: "button", label: "Done", size: "large" },
+  ],
+};
+
+const TRACKPAD: ControllerLayout = {
+  id: "trackpad",
+  orientation: "landscape",
+  components: [
+    { id: "aim", type: "touch", label: "Aim" },
+    { id: "fire", type: "button", label: "Fire", icon: "●" },
+  ],
+};
+
+const LAYOUTS = [ARCADE, MENU, PARTY, SKETCH, TRACKPAD];
 
 interface Entry {
   at: number;

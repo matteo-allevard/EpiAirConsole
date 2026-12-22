@@ -168,6 +168,7 @@ describe("parseInputValue", () => {
     ["choice", { index: 11 }],
     ["text", { text: "I have one!" }],
     ["touch", { points: [{ x: 0, y: 1 }] }],
+    ["touch", { points: [] }],
     ["draw", { points: Array.from({ length: 64 }, () => ({ x: 0.5, y: 0.5 })) }],
     ["motion", { alpha: 360, beta: -180, gamma: 90 }],
   ] as const)("accepts a %s value %j", (type, value) => {
@@ -184,7 +185,7 @@ describe("parseInputValue", () => {
     ["choice", { index: 1.5 }],
     ["choice", { index: 12 }],
     ["text", { text: "x".repeat(201) }],
-    ["touch", { points: [] }],
+    ["draw", { points: [] }],
     ["touch", { points: [{ x: 2, y: 0 }] }],
     ["draw", { points: Array.from({ length: 65 }, () => ({ x: 0, y: 0 })) }],
     ["motion", { alpha: 0, beta: 0, gamma: 91 }],
@@ -263,5 +264,10 @@ describe("CONTROLLER_COMPONENT_TYPES", () => {
   it("includes the text field and the choice of E6-03", () => {
     expect(CONTROLLER_COMPONENT_TYPES).toContain("text");
     expect(CONTROLLER_COMPONENT_TYPES).toContain("choice");
+  });
+
+  it("includes the touch zone and the drawing area of E6-04", () => {
+    expect(CONTROLLER_COMPONENT_TYPES).toContain("touch");
+    expect(CONTROLLER_COMPONENT_TYPES).toContain("draw");
   });
 });
