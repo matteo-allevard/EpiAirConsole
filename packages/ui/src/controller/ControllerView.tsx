@@ -8,7 +8,7 @@ import { ControllerChoice } from "./ControllerChoice";
 import { ControllerText } from "./ControllerText";
 import { ControllerTouch } from "./ControllerTouch";
 import { ControllerDraw } from "./ControllerDraw";
-import { isWrongOrientation, lockOrientation } from "./device";
+import { isWrongOrientation, lockOrientation, unlockOrientation } from "./device";
 
 export type ControllerInputHandler = (componentId: string, value: ControllerInputValue) => void;
 
@@ -68,8 +68,12 @@ export function ControllerView({ layout, onInput }: Props) {
   const portrait = usePortrait();
   const wrongWay = isWrongOrientation(layout.orientation, portrait);
 
+  // Locked while the layout asks for an orientation, released as soon as it does not: the next
+  // layout may have none (E6-05), or the controller may leave the screen at the end of the game.
   useEffect(() => {
-    if (layout.orientation) void lockOrientation(layout.orientation);
+    if (!layout.orientation) return;
+    void lockOrientation(layout.orientation);
+    return () => unlockOrientation();
   }, [layout.orientation]);
 
   return (

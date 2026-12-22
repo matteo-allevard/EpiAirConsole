@@ -53,7 +53,7 @@ A game changes a player's controller at any time by calling `setController` agai
 
 1. The game sends `setController` to the console, which sends `controller:set { playerIds, layout }` to the server.
 2. The server checks the layout, replaces the stored layout of those players and sends the new one to their phones only (`controller:layout`).
-3. The controller app replaces the layout it shows; `ControllerView` locks the new orientation if it has one.
+3. The controller app replaces the layout it shows; `ControllerView` locks the new orientation if it has one, and releases the lock when the new layout has none or when the controller leaves the screen.
 4. From then on, the server checks each input against the new layout: an input on a component of the old layout is refused and logged.
 
 Components are keyed by layout `id` and component `id`, so a new layout `id` remounts every component (fresh text field, no picked answer, empty drawing) and the same `id` keeps their state. A component that disappears sends nothing when it goes, not even a release: the game treats a switch as releasing everything. The server test "switches a phone from a vote to a joystick during the game" covers the whole path.

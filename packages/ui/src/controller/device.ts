@@ -51,6 +51,7 @@ export async function enterFullscreen(
 
 interface LockableOrientation {
   lock?: (orientation: Orientation) => Promise<void>;
+  unlock?: () => void;
 }
 
 /**
@@ -76,4 +77,22 @@ export async function lockOrientation(
 export function isWrongOrientation(wanted: Orientation | undefined, isPortrait: boolean): boolean {
   if (!wanted) return false;
   return wanted === "portrait" ? !isPortrait : isPortrait;
+}
+
+/**
+ * Releases the orientation lock, so the phone turns freely again: when the next layout asks for
+ * no orientation, or when the controller leaves the screen. Does nothing where locking is not
+ * supported (iOS).
+ */
+export function unlockOrientation(
+  screenOrientation: LockableOrientation | undefined = (
+    globalThis as { screen?: { orientation?: LockableOrientation } }
+  ).screen?.orientation
+): void {
+  if (!screenOrientation || typeof screenOrientation.unlock !== "function") return;
+  try {
+    screenOrientation.unlock();
+  } catch {
+    // Nothing was locked: nothing to release.
+  }
 }

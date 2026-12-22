@@ -87,6 +87,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A phone switched from a landscape controller to one with no orientation turns freely again, instead of staying locked in landscape; the lock is also released when the game ends (E6-05)
 - A phone on the local network can now join a room in development: the console and controller dev servers forward `/api` and `/socket.io` to the real-time server, instead of the phone trying to reach its own `localhost`. Joining shows an error after 8 seconds instead of waiting forever when the server cannot be reached
 - A phone stays in the room when a game stops: it shows the waiting screen instead of the join form (which made it join a second time)
 - Simulated controllers are numbered 1, 2, 3… and reuse the number of a removed one, instead of jumping by two

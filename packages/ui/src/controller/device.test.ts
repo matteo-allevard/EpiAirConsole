@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { enterFullscreen, isWrongOrientation, lockOrientation, requestWakeLock } from "./device";
+import {
+  enterFullscreen,
+  isWrongOrientation,
+  lockOrientation,
+  requestWakeLock,
+  unlockOrientation,
+} from "./device";
 
 describe("requestWakeLock", () => {
   it("returns the lock when supported", async () => {
@@ -73,5 +79,24 @@ describe("isWrongOrientation", () => {
     expect(isWrongOrientation("portrait", false)).toBe(true);
     expect(isWrongOrientation("landscape", true)).toBe(true);
     expect(isWrongOrientation("landscape", false)).toBe(false);
+  });
+});
+
+describe("unlockOrientation", () => {
+  it("releases the lock when supported", () => {
+    const orientation = { unlock: vi.fn() };
+    unlockOrientation(orientation);
+    expect(orientation.unlock).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing when not supported (iOS) or when nothing was locked", () => {
+    expect(() => unlockOrientation({})).not.toThrow();
+    expect(() => unlockOrientation(undefined)).not.toThrow();
+    const throwing = {
+      unlock: () => {
+        throw new Error("InvalidStateError");
+      },
+    };
+    expect(() => unlockOrientation(throwing)).not.toThrow();
   });
 });
