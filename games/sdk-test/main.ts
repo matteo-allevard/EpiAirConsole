@@ -148,6 +148,10 @@ try {
     logEvent(describeInput(game, input));
     const pressed = "pressed" in input.value && input.value.pressed;
     if (pressed) lifecycle(game, scores, input.playerId, input.component);
+    // "fire" makes that phone vibrate, and no other (E7-06).
+    if (input.component === "fire" && "pressed" in input.value && input.value.pressed) {
+      game.feedback(input.playerId, { vibrate: [60] });
+    }
     // "next" switches only this player's phone, without a reload or a reconnection.
     if (input.component === "next" && "pressed" in input.value && !input.value.pressed) {
       const next = current.get(input.playerId) === race ? everything : race;

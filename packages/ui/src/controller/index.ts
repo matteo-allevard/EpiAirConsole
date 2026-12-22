@@ -31,3 +31,10 @@ export {
 } from "./input-math";
 export { enterFullscreen, isWrongOrientation, lockOrientation, requestWakeLock } from "./device";
 export type { Orientation } from "./device";
+export {
+  VIBRATION_CUE_MAX_MS,
+  VIBRATION_CUE_MIN_MS,
+  showVibrationCue,
+  vibrationCueMs,
+  vibrationLength,
+} from "./feedback";

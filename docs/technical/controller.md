@@ -60,7 +60,17 @@ Components are keyed by layout `id` and component `id`, so a new layout `id` rem
 
 ## Sensors and vibration
 
-*To be written: gyroscope and accelerometer, the iOS permission prompt, vibration, the touch alternative for every sensor control.*
+*To be written: gyroscope and accelerometer, the iOS permission prompt, the touch alternative for every sensor control.*
+
+### Private messages and feedback
+
+Everything a game sends to phones goes to the channel of each targeted player (`player:CODE:ID`), never to the room: a layout for one player (a secret role, a hand of cards) reaches that phone only, and so does a feedback (E7-06).
+
+The console sends `feedback:set { playerIds, feedback }`. The server accepts it from the room's console only, checks it again with `parseFeedbackSpec` (at most 10 vibration steps and 5 s in all; known fields only), skips the players who left, and sends `player:feedback` to each targeted phone. The controller app then:
+
+- plays the `sound` and drives the `qte` tone with WebAudio (`apps/controller/src/audio.ts`);
+- calls `navigator.vibrate(pattern)` when the browser has it (Android, with haptic feedback on; never on iPhone);
+- and, on every phone, shows a yellow frame around the screen (`body.byoc-ctrl-buzz`, `showVibrationCue` of `@byoc/ui`) for as long as it vibrates, between 0.15 and 1 s. It is the only cue on iPhone and for players who turned vibrations off. The frame does not move, so it needs no reduced-motion variant.
 
 ## Mobile browser support
 

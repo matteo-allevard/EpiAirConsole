@@ -5,6 +5,7 @@ import { maskBlockedWords } from "../moderation/text-filter";
 import {
   EVENTS,
   checkInput,
+  parseFeedbackSpec,
   parseLayout,
   type ConsoleSubscribeResponse,
   type ControllerLayout,
@@ -288,6 +289,7 @@ export function registerHandlers(
     );
 
     // The game, through the console, asks the phones of some players to play a sound / vibrate.
+    // Like a layout, it goes to those phones only, never to the room (E7-06).
     socket.on(
       EVENTS.FEEDBACK_SET,
       (payload: FeedbackSetPayload, ack?: (response: FeedbackSetResponse) => void) => {
@@ -301,9 +303,14 @@ export function registerHandlers(
         if (!Array.isArray(playerIds) || !playerIds.every((id) => typeof id === "string")) {
           return reply({ ok: false, error: "playerIds must be a list of player ids" });
         }
+        // Checked again here: the console is a browser page, so the server trusts nothing it sends.
+        const parsed = parseFeedbackSpec(feedback);
+        if (typeof parsed === "string") {
+          return reply({ ok: false, error: `Invalid feedback: ${parsed}` });
+        }
         const present = playerIds.filter((id) => room.players.some((player) => player.id === id));
         for (const id of present) {
-          io.to(playerChannel(room.code, id)).emit(EVENTS.PLAYER_FEEDBACK, feedback);
+          io.to(playerChannel(room.code, id)).emit(EVENTS.PLAYER_FEEDBACK, parsed);
         }
         reply({ ok: true, playerIds: present });
       }

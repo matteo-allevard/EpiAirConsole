@@ -1,5 +1,7 @@
 // Pure helpers of the developer mode (E7-01): simulated controllers, message log, latency.
 
+import type { FeedbackSpec } from "@byoc/protocol";
+
 /** Latency target from a press on the phone to the reaction on screen, on a local network (E3-03). */
 export const LATENCY_TARGET_MS = 100;
 
@@ -75,4 +77,14 @@ export function summarize(payload: unknown, maxLength = 140): string {
 /** Adds an entry at the top of the log and keeps only the latest ones. */
 export function pushLog(log: readonly LogEntry[], entry: LogEntry): LogEntry[] {
   return [entry, ...log].slice(0, MAX_LOG_ENTRIES);
+}
+
+/** What a feedback would do on the phones, in a few words for the preview page log (E7-06). */
+export function describeFeedback(feedback: FeedbackSpec): string {
+  const parts: string[] = [];
+  if (feedback.vibrate) parts.push(`vibration ${feedback.vibrate.join(", ")} ms`);
+  if (feedback.sound)
+    parts.push(`${feedback.sound.waveform} sound ${feedback.sound.durationMs} ms`);
+  if (feedback.qte) parts.push(`QTE tone ${feedback.qte.state}`);
+  return parts.join(" + ") || "nothing";
 }
