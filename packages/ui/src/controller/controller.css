@@ -1,4 +1,4 @@
-/* Controller components (E5-02, E6-01, E6-02). Uses the Byoc tokens from brand/tokens.css.
+/* Controller components (E5-02, E6-01, E6-02, E6-03). Uses the Byoc tokens from brand/tokens.css.
    Sizes are in rem so that they follow the phone's text size setting. */
 
 /* ---------- App-like behaviour (E5-02) ---------- */
@@ -174,6 +174,117 @@ body:has(.byoc-ctrl-shell) {
   background: var(--byoc-sun, #ffd23f);
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+/* ---------- Text field and choice (E6-03) ---------- */
+
+.byoc-ctrl-text,
+.byoc-ctrl-choice {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  /* Narrower than the screen when needed, never wider: the field shrinks, the page never scrolls. */
+  min-width: 0;
+  max-width: 36rem;
+  margin: 0;
+}
+
+.byoc-ctrl-text__label,
+.byoc-ctrl-choice__legend {
+  display: block;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.byoc-ctrl-text__row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.byoc-ctrl-text__field {
+  box-sizing: border-box;
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: max(var(--byoc-touch-target, 44px), 3.5rem);
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--byoc-lilac, #b9a3f0);
+  border-radius: var(--byoc-radius-button, 12px);
+  background: var(--byoc-night-2, #2a2148);
+  color: var(--byoc-mist, #f5f1ff);
+  font: inherit;
+  /* 16 px at least: below that, iOS Safari zooms in when the field gets the focus. */
+  font-size: max(16px, 1.125rem);
+}
+
+.byoc-ctrl-text__field::placeholder {
+  color: var(--byoc-mist-2, #a89fc4);
+  opacity: 1;
+}
+
+.byoc-ctrl-text__row .byoc-ctrl-button {
+  min-height: max(var(--byoc-touch-target, 44px), 3.5rem);
+}
+
+.byoc-ctrl-text__left {
+  margin: 0.25rem 0 0;
+  color: var(--byoc-mist-2, #a89fc4);
+  font-size: 0.875rem;
+}
+
+.byoc-ctrl-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.byoc-ctrl-choice__option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: max(var(--byoc-touch-target, 44px), 3.5rem);
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--byoc-lilac, #b9a3f0);
+  border-radius: var(--byoc-radius-button, 12px);
+  background: var(--byoc-night-2, #2a2148);
+  color: var(--byoc-mist, #f5f1ff);
+  font: inherit;
+  font-size: 1.125rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The check mark tells the picked answer apart, so the colour is never the only cue. */
+.byoc-ctrl-choice__mark {
+  flex: none;
+  width: 1.25rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.byoc-ctrl-choice__option.is-selected {
+  border-color: var(--byoc-sun, #ffd23f);
+  background: var(--byoc-sun, #ffd23f);
+  color: var(--byoc-night, #1b1530);
+  font-weight: 700;
+}
+
+.byoc-ctrl-text__field:focus-visible,
+.byoc-ctrl-choice__option:focus-visible {
+  outline: 3px solid var(--byoc-sun, #ffd23f);
+  outline-offset: 3px;
+}
+
+.byoc-ctrl-text__field:disabled,
+.byoc-ctrl-choice__option:disabled {
+  border-style: dashed;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ---------- Rotate hint ---------- */
