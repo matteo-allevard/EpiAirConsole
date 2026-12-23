@@ -29,5 +29,11 @@ export {
   joystickVector,
   sameJoystick,
 } from "./input-math";
-export { enterFullscreen, isWrongOrientation, lockOrientation, requestWakeLock } from "./device";
+export {
+  enterFullscreen,
+  isWrongOrientation,
+  lockOrientation,
+  requestWakeLock,
+  unlockOrientation,
+} from "./device";
 export type { Orientation } from "./device";
