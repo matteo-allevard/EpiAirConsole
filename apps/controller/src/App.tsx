@@ -6,6 +6,7 @@ import { GameLayout } from "./pages/GameLayout";
 import { connectPlayer } from "./api/socket";
 import { getControllerAudio } from "./audio";
 import { simulatedPlayer } from "./simulated";
+import { showVibrationCue } from "@byoc/ui";
 import {
   EVENTS,
   type ControllerLayout,
@@ -58,13 +59,17 @@ export function App() {
     if (status.yourTurn && !status.paused) getControllerAudio().vibrate(YOUR_TURN_VIBRATION);
   }, [status.yourTurn, status.paused]);
 
-  // Audio + vibration: each player gets its own sounds in its own headphones (E7-06bis).
+  // Audio + vibration for this phone only: the server sends each player their own (E7-06).
   useEffect(() => {
     const s = connectPlayer();
     const audio = getControllerAudio();
     const onFeedback = (fb: FeedbackSpec) => {
       if (fb.sound) audio.playSound(fb.sound);
-      if (fb.vibrate) audio.vibrate(fb.vibrate);
+      if (fb.vibrate) {
+        audio.vibrate(fb.vibrate);
+        // Also a yellow frame: the only cue on iPhone, which cannot vibrate from a web page (E7-06).
+        showVibrationCue(fb.vibrate);
+      }
       if (fb.qte) {
         if (fb.qte.state === "start") audio.startQte();
         else if (fb.qte.state === "update") audio.updateQte(fb.qte.hotness ?? 0);

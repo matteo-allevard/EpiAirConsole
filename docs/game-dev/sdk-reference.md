@@ -215,6 +215,46 @@ game.setController("all", {
 
 The `games/sdk-test` game shows it: its "Switch to the race controller" button changes the controller of that player only.
 
+## Private messages and feedback
+
+A layout and a feedback go to the phones you name, and to no other: the server sends them to each of those phones only, never to the room. Use it for a hand of cards, a secret role or a hint for one player (E7-06).
+
+```ts
+const [wolf, ...villagers] = shuffle(game.players); // shuffle: your own helper
+
+game.setController(wolf.id, {
+  id: "role",
+  components: [{ id: "role", type: "label", text: "You are the werewolf. Stay hidden." }],
+});
+game.setController(
+  villagers.map((player) => player.id),
+  { id: "role", components: [{ id: "role", type: "label", text: "You are a villager." }] }
+);
+
+game.feedback(wolf.id, { vibrate: [80, 40, 80] }); // only the wolf's phone buzzes
+```
+
+`game.feedback(target, feedback)` takes the same targets as `setController`. Every field is optional:
+
+| Field | What the phone does |
+| --- | --- |
+| `vibrate` | Vibrates with a pattern in milliseconds, as `navigator.vibrate`: `[200]` once, `[80, 40, 80]` vibrate, pause, vibrate. At most 10 steps and 5 seconds in all; `[]` stops a vibration |
+| `sound` | Plays a sound made from a recipe, with no file to load: `waveform`, `frequency` and `frequencyEnd` (Hz), `durationMs` (1 to 5000), and optionally `pan`, `volume`, `pitchShift`, `delayMs`, `harmonic` |
+| `qte` | Starts, steers (`hotness` from 0 to 1) or stops a continuous tone: `{ state: "start" }`, `{ state: "update", hotness: 0.8 }`, `{ state: "stop" }` |
+
+```ts
+game.feedback(player.id, {
+  sound: { waveform: "triangle", frequency: 660, frequencyEnd: 330, durationMs: 150, pan: -0.5 },
+  vibrate: [60],
+});
+```
+
+- The console and the server both check every feedback, and keep only the fields above. An invalid one never reaches a phone: the console logs why, without stopping the game.
+- With every vibration, the phone also shows a yellow frame around the screen for as long as it vibrates (between 0.15 and 1 s). iPhones cannot vibrate from a web page, and Android phones only vibrate when vibration is on in their settings: the frame is the cue they all share. Never carry information by vibration or sound alone ([brand vibrations](../brand/README.md#controller-vibrations)).
+- Each phone plays its own sounds: with headphones, only that player hears them.
+
+The [preview page](#try-it-in-the-console) logs each feedback with the players it was for. In the `sdk-test` game, "Fire" makes that player's phone vibrate.
+
 ## Game lifecycle
 
 ```ts
@@ -347,6 +387,7 @@ The game and the console exchange `postMessage` messages in an envelope `{ byoc:
 | `welcome` | console → game | `{ players }`, the answer to `hello` |
 | `players` | console → game | `{ players }`, each time the list changes |
 | `setController` | game → console | `{ target: "all" \| ids, layout }` |
+| `feedback` | game → console | `{ target: "all" \| ids, feedback }` |
 | `input` | console → game | `{ playerId, component, value }` |
 | `start`, `pause`, `resume` | console → game | `{}` |
 | `heartbeat` | both ways | `{ seq }`, sent every second by the console and echoed by the SDK |
@@ -358,6 +399,6 @@ The game and the console exchange `postMessage` messages in an envelope `{ byoc:
 
 The console only reads messages whose source is the game's iframe, and rejects and logs any message that breaks the contract, without stopping the game. The SDK turns each new list into the events above.
 
-A layout travels game → console → server → the targeted phones only (`controller:set`, then `controller:layout`). The server keeps each player's current layout. An input travels phone → server, which checks it against that layout, → console → game (`player:input`). The layout schema and the input checks are in `packages/protocol/controller.ts`, shared by the SDK, the console and the server.
+A layout travels game → console → server → the targeted phones only (`controller:set`, then `controller:layout`). The server keeps each player's current layout. An input travels phone → server, which checks it against that layout, → console → game (`player:input`). The layout schema and the input checks are in `packages/protocol/controller.ts`, shared by the SDK, the console and the server. A feedback takes the same way to the phones (`feedback:set`, then `player:feedback`), checked again by the server with `parseFeedbackSpec` (`packages/protocol/game.ts`).
 
 The console tells the server about the game's state with `game:status` (`{ paused, turn }`), and each phone gets its own `player:status` (`{ paused, yourTurn }`). When the game ends, the console sends `game:end` with the results; when the host stops it, or the console unloads it, `game:stop` with the reason `stopped` or `crashed`. The server keeps only the players of the room in the results, and each phone gets `player:game-over` with its reason, rank and score.

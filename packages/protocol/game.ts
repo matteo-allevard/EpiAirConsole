@@ -87,7 +87,10 @@ export interface QteFeedback {
 /** What the game asks the phone to do for one player. Every field is optional. */
 export interface FeedbackSpec {
   sound?: SoundSpec;
-  /** Vibration pattern, same as `navigator.vibrate` (ms array: [vibrate, pause, vibrate, ...]). */
+  /**
+   * Vibration pattern, same as `navigator.vibrate` (ms array: [vibrate, pause, vibrate, ...]).
+   * At most `VIBRATE_MAX_STEPS` steps and `VIBRATE_MAX_TOTAL_MS` in all; `[]` stops a vibration.
+   */
   vibrate?: number[];
   /** Continuous harmony tone, for QTE-style mechanics. */
   qte?: QteFeedback;
@@ -265,7 +268,17 @@ function parseSoundSpec(value: unknown): SoundSpec | string {
   return out;
 }
 
-function parseFeedbackSpec(value: unknown): FeedbackSpec | string {
+/** At most this many steps in a vibration pattern (vibrate, pause, vibrate, ...). */
+export const VIBRATE_MAX_STEPS = 10;
+/** A vibration pattern lasts at most this long in all, pauses included, so a phone never buzzes on. */
+export const VIBRATE_MAX_TOTAL_MS = 5000;
+
+/**
+ * Checks a feedback from a game and keeps only its known fields. The console checks it when the
+ * game sends it, and the server checks it again before it reaches the phones (E7-06). Returns
+ * the reason when it is invalid.
+ */
+export function parseFeedbackSpec(value: unknown): FeedbackSpec | string {
   if (!isRecord(value)) return "feedback must be an object";
   const out: FeedbackSpec = {};
   if (value.sound !== undefined) {
@@ -282,7 +295,14 @@ function parseFeedbackSpec(value: unknown): FeedbackSpec | string {
     ) {
       return "feedback.vibrate must be an array of non-negative numbers (ms)";
     }
-    out.vibrate = value.vibrate as number[];
+    if (value.vibrate.length > VIBRATE_MAX_STEPS) {
+      return `feedback.vibrate must have at most ${VIBRATE_MAX_STEPS} steps`;
+    }
+    const total = (value.vibrate as number[]).reduce((sum, step) => sum + step, 0);
+    if (total > VIBRATE_MAX_TOTAL_MS) {
+      return `feedback.vibrate must last at most ${VIBRATE_MAX_TOTAL_MS} ms in all`;
+    }
+    out.vibrate = [...(value.vibrate as number[])];
   }
   if (value.qte !== undefined) {
     if (!isRecord(value.qte)) return "feedback.qte must be an object";

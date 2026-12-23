@@ -72,6 +72,7 @@ describe("registerHandlers", () => {
     expect(harness.handlers.has(EVENTS.GAME_STOP)).toBe(true);
     expect(harness.handlers.has(EVENTS.PLAYER_INPUT)).toBe(true);
     expect(harness.handlers.has(EVENTS.CONTROLLER_SET)).toBe(true);
+    expect(harness.handlers.has(EVENTS.FEEDBACK_SET)).toBe(true);
     expect(harness.handlers.has(EVENTS.PING)).toBe(true);
     expect(harness.handlers.has("disconnect")).toBe(true);
   });
@@ -573,6 +574,90 @@ describe("registerHandlers", () => {
       expect(ack.mock.calls[1]?.[0].error).toMatch(/^Invalid layout: components\[0\] \(joystick\)/);
 
       expect(() => harness.handlers.get(EVENTS.CONTROLLER_SET)!(undefined)).not.toThrow();
+      expect(harness.io.to).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("private messages and feedback (E7-06)", () => {
+    function asConsole() {
+      Object.assign(harness.socket.data, { role: "console", code: "ABCD" });
+      harness.manager.get.mockReturnValue({
+        code: "ABCD",
+        players: [{ id: "p1" }, { id: "p2" }, { id: "p3" }],
+      });
+    }
+
+    it("shows a secret role to one player: no other phone gets it", () => {
+      asConsole();
+      const secret = {
+        id: "role",
+        components: [{ id: "role", type: "label" as const, text: "You are the werewolf" }],
+      };
+
+      harness.handlers.get(EVENTS.CONTROLLER_SET)!({ playerIds: ["p2"], layout: secret });
+
+      expect(harness.io.to.mock.calls).toEqual([["player:ABCD:p2"]]);
+      expect(harness.emit.mock.calls).toEqual([[EVENTS.CONTROLLER_LAYOUT, secret]]);
+      expect(harness.controllers.get("ABCD", "p1")).toBeUndefined();
+      expect(harness.controllers.get("ABCD", "p3")).toBeUndefined();
+    });
+
+    it("sends a feedback to the targeted phones only, skipping players who left", () => {
+      asConsole();
+      const ack = vi.fn();
+
+      harness.handlers.get(EVENTS.FEEDBACK_SET)!(
+        { playerIds: ["p1", "p3", "gone"], feedback: { vibrate: [80, 40, 80] } },
+        ack
+      );
+
+      expect(harness.io.to.mock.calls).toEqual([["player:ABCD:p1"], ["player:ABCD:p3"]]);
+      expect(harness.emit.mock.calls).toEqual([
+        [EVENTS.PLAYER_FEEDBACK, { vibrate: [80, 40, 80] }],
+        [EVENTS.PLAYER_FEEDBACK, { vibrate: [80, 40, 80] }],
+      ]);
+      expect(ack).toHaveBeenCalledWith({ ok: true, playerIds: ["p1", "p3"] });
+    });
+
+    it("sends only the known fields of a feedback", () => {
+      asConsole();
+
+      harness.handlers.get(EVENTS.FEEDBACK_SET)!({
+        playerIds: ["p2"],
+        feedback: { vibrate: [60], script: "<img onerror=alert(1)>" },
+      });
+
+      expect(harness.emit).toHaveBeenCalledWith(EVENTS.PLAYER_FEEDBACK, { vibrate: [60] });
+    });
+
+    it("refuses a feedback from a phone, bad ids or an invalid feedback", () => {
+      const ack = vi.fn();
+      Object.assign(harness.socket.data, { role: "player", code: "ABCD", playerId: "p1" });
+      harness.handlers.get(EVENTS.FEEDBACK_SET)!({ playerIds: ["p2"], feedback: {} }, ack);
+      asConsole();
+      harness.handlers.get(EVENTS.FEEDBACK_SET)!({ playerIds: "p2", feedback: {} }, ack);
+      harness.handlers.get(EVENTS.FEEDBACK_SET)!(
+        { playerIds: ["p2"], feedback: { vibrate: [60000] } },
+        ack
+      );
+      harness.handlers.get(EVENTS.FEEDBACK_SET)!(
+        { playerIds: ["p2"], feedback: { qte: { state: "boom" } } },
+        ack
+      );
+
+      expect(ack.mock.calls.map(([response]) => response)).toEqual([
+        { ok: false, error: "Only the console of a room can do this" },
+        { ok: false, error: "playerIds must be a list of player ids" },
+        {
+          ok: false,
+          error: "Invalid feedback: feedback.vibrate must be an array of non-negative numbers (ms)",
+        },
+        {
+          ok: false,
+          error: 'Invalid feedback: feedback.qte.state must be "start", "update" or "stop"',
+        },
+      ]);
+      expect(() => harness.handlers.get(EVENTS.FEEDBACK_SET)!(undefined)).not.toThrow();
       expect(harness.io.to).not.toHaveBeenCalled();
     });
   });

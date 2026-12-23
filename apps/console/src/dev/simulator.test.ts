@@ -3,6 +3,7 @@ import {
   MAX_LATENCY_SAMPLES,
   MAX_LOG_ENTRIES,
   addSample,
+  describeFeedback,
   isDevMode,
   nextFreeIndex,
   latencyStats,
@@ -105,5 +106,18 @@ describe("pushLog", () => {
     const next = pushLog(log, entry(-1));
     expect(next).toHaveLength(MAX_LOG_ENTRIES);
     expect(next[0]!.id).toBe(-1);
+  });
+});
+
+describe("describeFeedback", () => {
+  it("says in a few words what the phones would do", () => {
+    expect(describeFeedback({ vibrate: [80, 40, 80] })).toBe("vibration 80, 40, 80 ms");
+    expect(
+      describeFeedback({
+        sound: { waveform: "sine", frequency: 440, frequencyEnd: 220, durationMs: 200 },
+        qte: { state: "start" },
+      })
+    ).toBe("sine sound 200 ms + QTE tone start");
+    expect(describeFeedback({})).toBe("nothing");
   });
 });

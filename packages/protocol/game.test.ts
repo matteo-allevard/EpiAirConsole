@@ -3,8 +3,11 @@ import {
   GAME_PROTOCOL_VERSION,
   isGamePlayer,
   parseConsoleMessage,
+  parseFeedbackSpec,
   parseGameMessage,
   toEnvelope,
+  VIBRATE_MAX_STEPS,
+  VIBRATE_MAX_TOTAL_MS,
   type GamePlayer,
 } from "./game";
 
@@ -239,5 +242,53 @@ describe("lifecycle and health messages (E7-05, E7-07)", () => {
     expect(long.ok && long.message.type === "error" && long.message.payload.message.length).toBe(
       500
     );
+  });
+});
+
+describe("feedback (E7-06)", () => {
+  const sound = { waveform: "sine", frequency: 440, frequencyEnd: 220, durationMs: 200 };
+
+  it("accepts a sound, a vibration and the QTE tone for some players or for all", () => {
+    for (const target of ["all", ["p2"]]) {
+      const feedback = { sound, vibrate: [80, 40, 80], qte: { state: "update", hotness: 0.5 } };
+      const message = { type: "feedback", payload: { target, feedback } };
+      expect(parseGameMessage(toEnvelope(message))).toEqual({ ok: true, message });
+    }
+  });
+
+  it("keeps only the known fields", () => {
+    expect(parseFeedbackSpec({ vibrate: [60], html: "<b>hi</b>" })).toEqual({ vibrate: [60] });
+    expect(parseFeedbackSpec({})).toEqual({});
+  });
+
+  it("refuses a vibration that is too long or has too many steps", () => {
+    expect(parseFeedbackSpec({ vibrate: Array(VIBRATE_MAX_STEPS).fill(100) })).toEqual({
+      vibrate: Array(VIBRATE_MAX_STEPS).fill(100),
+    });
+    expect(parseFeedbackSpec({ vibrate: Array(VIBRATE_MAX_STEPS + 1).fill(100) })).toBe(
+      `feedback.vibrate must have at most ${VIBRATE_MAX_STEPS} steps`
+    );
+    expect(parseFeedbackSpec({ vibrate: [VIBRATE_MAX_TOTAL_MS] })).toEqual({
+      vibrate: [VIBRATE_MAX_TOTAL_MS],
+    });
+    expect(parseFeedbackSpec({ vibrate: [3000, 1000, 1001] })).toBe(
+      `feedback.vibrate must last at most ${VIBRATE_MAX_TOTAL_MS} ms in all`
+    );
+  });
+
+  it("refuses a bad target or an invalid feedback, with the reason", () => {
+    const bad = [
+      { target: "p1", feedback: {} },
+      { target: ["p1"], feedback: null },
+      { target: ["p1"], feedback: { vibrate: [-1] } },
+      { target: ["p1"], feedback: { vibrate: "200" } },
+      { target: ["p1"], feedback: { qte: { state: "update" } } },
+      { target: ["p1"], feedback: { sound: { ...sound, waveform: "noise" } } },
+    ];
+    for (const payload of bad) {
+      const result = parseGameMessage(toEnvelope({ type: "feedback", payload }));
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toMatch(/^"feedback" message: /);
+    }
   });
 });

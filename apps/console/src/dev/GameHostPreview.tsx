@@ -8,6 +8,7 @@ import {
 import { games, rejected } from "virtual:byoc-games";
 import { GameFrame } from "../game-host/GameFrame";
 import { SimulatedController } from "./SimulatedController";
+import { describeFeedback } from "./simulator";
 
 // Development only: runs a game with fake players, before the lobby can start one (E4-02).
 // The controller simulator of the developer mode (E7-01) will replace it.
@@ -258,6 +259,9 @@ export default function GameHostPreview() {
           }
           onCrash={({ reason, message }) => setStopped(`Unloaded (${reason}): ${message}`)}
           onReady={({ sdkVersion }) => setSdkVersion(sdkVersion)}
+          onFeedback={({ playerIds, feedback }) =>
+            log(`Feedback for ${playerIds.map(nameOf).join(", ")}: ${describeFeedback(feedback)}`)
+          }
           onSetController={({ playerIds, layout }) =>
             setLayouts((current) => ({
               ...current,
